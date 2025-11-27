@@ -1,7 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router'
 
 // Auto-generated route configuration by @wemt/vue-auto-router
-// Generated at: 2025-11-27T02:43:34.785Z 
+// Generated at: 2025-11-27T02:51:51.076Z 
 
 export const autoRoutes: RouteRecordRaw[] = [
   {

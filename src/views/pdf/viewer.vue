@@ -37,8 +37,13 @@
             v-for="(block, idx) in paraBlocks"
             :key="idx"
             :style="getBlockStyle(block)"
-            class="absolute cursor-pointer transition-colors duration-200"
-            :class="{ 'bg-yellow-300 bg-opacity-50': highlightedPdfIndex === block.index }"
+            class="absolute cursor-pointer transition-all duration-200 border-2 border-blue-400"
+            :class="{
+              'bg-blue-500 bg-opacity-30':
+                highlightedPdfIndex === block.index ||
+                hoveredPdfIndex === block.index ||
+                hoveredMdIndex === block.index,
+            }"
             @click="handlePdfBlockClick(block.index)"
             @mouseenter="hoveredPdfIndex = block.index"
             @mouseleave="hoveredPdfIndex = null"
@@ -56,9 +61,16 @@
           v-for="(para, idx) in mdParagraphs"
           :key="idx"
           :ref="el => setMdParagraphRef(el, idx)"
-          class="mb-4 p-2 rounded cursor-pointer transition-colors duration-200"
-          :class="{ 'bg-yellow-300 bg-opacity-50': highlightedMdIndex === para.index }"
+          class="mb-4 p-2 rounded cursor-pointer transition-all duration-200 border-2 border-transparent"
+          :class="{
+            'border-blue-400 bg-blue-500 bg-opacity-30':
+              highlightedMdIndex === para.index ||
+              hoveredMdIndex === para.index ||
+              hoveredPdfIndex === para.index,
+          }"
           @click="handleMdParagraphClick(para.index)"
+          @mouseenter="hoveredMdIndex = para.index"
+          @mouseleave="hoveredMdIndex = null"
           v-html="renderMarkdown(para.content)"
         ></div>
       </div>
@@ -95,6 +107,7 @@
   const highlightedPdfIndex = ref<number | null>(null);
   const highlightedMdIndex = ref<number | null>(null);
   const hoveredPdfIndex = ref<number | null>(null);
+  const hoveredMdIndex = ref<number | null>(null);
 
   // 滚动同步控制
   let isScrollingPdf = false;
