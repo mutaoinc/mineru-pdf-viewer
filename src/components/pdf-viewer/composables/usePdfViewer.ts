@@ -133,8 +133,8 @@ export function usePdfViewer(
       emit('load', apiData);
 
       // 从 API 数据中获取 URL，统一从 api.json 获取
-      const layoutUrl = `/mock/${apiData.data.layout_url}`;
-      const mdUrl = `/mock/${apiData.data.full_md_link}`;
+      const layoutUrl = `${apiData.data.layout_url}`;
+      const mdUrl = `${apiData.data.full_md_link}`;
 
       // 加载 layout 数据
       const layoutResponse = await fetch(layoutUrl);
@@ -190,7 +190,7 @@ export function usePdfViewer(
       await nextTick();
 
       // 渲染 PDF
-      const pdfPath = `/mock/${apiData.data.url}`;
+      const pdfPath = `${apiData.data.url}`;
       await renderPdf(pdfPath);
     } catch (err) {
       console.error('加载错误:', err);
