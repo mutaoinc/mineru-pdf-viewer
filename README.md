@@ -1,26 +1,26 @@
-# Kivii Vue3 模板
+# PDF & Markdown 双向同步查看器
 
-一个基于 Vue 3 + TypeScript + Vite + Tailwind CSS 的现代化前端开发模板，集成了自动路由、FontAwesome 图标库等开箱即用的功能。
+基于 Vue 3 + PDF.js + Marked 实现的 PDF 与 Markdown 双向同步高亮与滚动查看器。利用 MinerU 解析 PDF 后的坐标数据，实现左侧 PDF、右侧 Markdown 的精准对应，方便快速核对文档内容。
 
-## ✨ 特性
+## ✨ 核心功能
 
-- 🚀 **Vue 3** - 使用最新的 Vue 3 Composition API
-- 📦 **TypeScript** - 完整的 TypeScript 支持
-- ⚡ **Vite** - 极速的开发构建工具
-- 🎨 **Tailwind CSS** - 实用优先的 CSS 框架
-- 🛣️ **自动路由** - 基于文件系统的自动路由生成
-- 🎯 **FontAwesome** - 丰富的图标库
-- 🔧 **开发工具** - 集成 Vue DevTools
-- 📱 **响应式设计** - 移动端优先的响应式布局
+- 📄 **PDF 渲染** - 使用 PDF.js 高质量渲染 PDF 文档
+- 📝 **Markdown 渲染** - 使用 Marked 解析并渲染 Markdown 内容
+- 🎯 **双向高亮** - 点击 PDF 或 Markdown 段落，对应内容高亮显示
+- 🔄 **双向滚动同步** - 滚动任意一侧，另一侧自动同步到对应位置
+- 📍 **精准坐标映射** - 基于 MinerU 输出的坐标数据实现精准对应
+- 🎨 **响应式布局** - 左右分屏，支持独立滚动
+- ⚡ **性能优化** - 滚动节流处理，流畅的交互体验
 
 ## 🛠️ 技术栈
 
 - **前端框架**: Vue 3.5.17
+- **PDF 渲染**: PDF.js 5.4.394
+- **Markdown 解析**: Marked 17.0.1
 - **构建工具**: Vite 7.0.0
 - **类型系统**: TypeScript 5.8.0
 - **样式框架**: Tailwind CSS 3.4.1
 - **路由管理**: Vue Router 4.5.1
-- **图标库**: FontAwesome 6.7.2
 - **包管理器**: pnpm
 
 ## 📁 项目结构
@@ -60,7 +60,7 @@ kivii-vue3-template/
 ### 安装依赖
 
 ```bash
-# 使用 pnpm 安装依赖
+# 使用 pnpm 安装依赖（已完成，无需重复安装）
 pnpm install
 ```
 
@@ -71,7 +71,7 @@ pnpm install
 pnpm dev
 ```
 
-访问 [http://localhost:5173](http://localhost:5173) 查看应用。
+访问 [http://localhost:5173](http://localhost:5173) 查看应用，点击"打开 PDF 查看器"按钮进入主功能页面。
 
 ### 构建生产版本
 
@@ -92,37 +92,32 @@ pnpm type-check
 
 ## 📖 使用指南
 
-### 路由系统
+### 功能说明
 
-项目使用 `@wemt/vue3-auto-router` 实现基于文件系统的自动路由：
+1. **PDF 高亮与同步**
+   - 点击 PDF 中的任意文本块，该块会高亮显示
+   - 右侧 Markdown 会自动滚动到对应段落并高亮
+   - 滚动 PDF 时，Markdown 会按比例同步滚动
 
-- 在 `src/views/` 目录下创建 `.vue` 文件即可自动生成路由
-- 文件名对应路由路径（如 `about.vue` 对应 `/about`）
-- 支持嵌套路由和动态路由
+2. **Markdown 高亮与同步**
+   - 点击 Markdown 中的任意段落，该段落会高亮显示
+   - 左侧 PDF 会自动滚动到对应区域并高亮
+   - 滚动 Markdown 时，PDF 会按比例同步滚动
 
-### 样式开发
+3. **数据格式**
+   - `mock/api.json`: MinerU 解析接口数据
+   - `mock/layout.json`: PDF 坐标和段落信息
+   - `mock/full.md`: 完整的 Markdown 文本
+   - `mock/*.pdf`: PDF 原文件
 
-- 优先使用 Tailwind CSS 实用类
-- 避免自定义样式，通过 Tailwind 类实现
-- 如需自定义样式，使用 CSS 自定义属性
-- 确保移动端适配
+### 自定义数据
 
-### 组件开发
+如需使用自己的 PDF 文档：
 
-- 使用 Vue 3 Composition API
-- 组件文件使用 TypeScript
-- 遵循 Vue 3 最佳实践
-
-### 图标使用
-
-项目已集成 FontAwesome，可以直接使用：
-
-```vue
-<template>
-  <i class="fas fa-home"></i>
-  <i class="fab fa-github"></i>
-</template>
-```
+1. 使用 MinerU 解析 PDF，获取 `layout.json` 和 `full.md`
+2. 将文件放入 `mock/` 目录
+3. 更新 `mock/api.json` 中的文件路径
+4. 刷新页面即可查看
 
 ## 🔧 配置说明
 
@@ -145,17 +140,60 @@ pnpm type-check
 - 支持 Vue 3 类型推导
 - 路径映射支持
 
-## 📝 开发规范
+## 🔍 技术实现
 
-### 代码风格
+### 坐标转换
 
-- 使用中文注释提高可读性
-- 调试输出使用英文
-- 优先使用 Tailwind CSS 类
-- 响应式设计优先
+PDF 坐标系统原点在左下角，浏览器坐标系统原点在左上角，需要进行转换：
 
-### 文件命名
+```typescript
+// PDF 坐标 [x0, y0, x1, y1] 转换为 Canvas 坐标
+const canvasY0 = (pageHeight - pdfY1) * scale
+const canvasY1 = (pageHeight - pdfY0) * scale
+```
 
-- 组件文件使用 PascalCase（如 `UserProfile.vue`）
-- 页面文件使用 kebab-case（如 `user-profile.vue`）
-- 工具函数使用 camelCase
+### 段落映射
+
+通过 `para_blocks[].index` 与 Markdown 段落建立一一对应关系：
+
+- `layout.json` 中的 `para_blocks` 按 `index` 排序
+- Markdown 按段落（空行分隔）解析，顺序与 `index` 对应
+- 点击或滚动时通过 `index` 查找对应元素
+
+### 滚动同步
+
+使用滚动比例实现双向同步：
+
+```typescript
+const scrollRatio = scrollTop / (scrollHeight - clientHeight)
+targetScrollTop = scrollRatio * (targetScrollHeight - targetClientHeight)
+```
+
+### 性能优化
+
+- 滚动事件使用 150ms 节流
+- 使用标志位防止循环触发
+- 高亮使用 CSS transition 提升体验
+
+## 📝 项目结构
+
+```
+src/
+├── types/
+│   └── pdf.ts              # PDF 相关类型定义
+├── utils/
+│   ├── markdownParser.ts   # Markdown 解析工具
+│   └── pdfCoordinates.ts   # PDF 坐标转换工具
+└── views/
+    ├── home.vue            # 首页
+    └── pdf/
+        └── viewer.vue      # PDF 查看器主组件
+```
+
+## 🤝 贡献
+
+欢迎提交 Issue 和 Pull Request！
+
+## 📄 许可
+
+MIT License
