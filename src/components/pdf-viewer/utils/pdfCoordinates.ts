@@ -1,6 +1,6 @@
 // PDF 坐标转换工具
 
-import type { ParaBlock } from '@/types/pdf'
+import type { ParaBlock } from '../types';
 
 /**
  * 将 PDF 坐标（原点在左下角）转换为 Canvas 坐标（原点在左上角）
@@ -13,21 +13,15 @@ export function pdfToCanvasCoords(
   pageHeight: number,
   scale: number = 1
 ): [number, number, number, number] {
-  const [x0, y0, x1, y1] = bbox
+  const [x0, y0, x1, y1] = bbox;
   // MinerU 输出的坐标已经是正常坐标系（原点在左上角），直接缩放即可
-  return [
-    x0 * scale,
-    y0 * scale,
-    x1 * scale,
-    y1 * scale
-  ]
+  return [x0 * scale, y0 * scale, x1 * scale, y1 * scale];
 }
 
 /**
  * 获取段落块的内容
  */
 export function getBlockContent(block: ParaBlock): string {
-  return block.lines
-    .flatMap(line => line.spans.map(span => span.content))
-    .join('')
+  return block.lines.flatMap(line => line.spans.map(span => span.content)).join('');
 }
+

@@ -1,0 +1,493 @@
+---
+alwaysApply: false
+---
+
+# 组件开发规范
+
+## 概述
+
+本规范包含两种组件开发模式：
+
+1. **简单版**: 适用于功能相对简单、结构清晰、主要用于展示和基础交互的组件
+2. **复杂版**: 适用于功能复杂、包含多个子组件、需要状态管理、API 交互等高级功能的组件
+
+开发者可根据组件复杂度选择合适的目录结构。
+
+## 目录结构
+
+### 简单版目录结构
+
+```
+src/components/example/
+├── Example.vue             # 主组件文件
+├── exampleExample.vue      # 使用示例
+├── config.ts               # 配置文件
+├── utils.ts                # 工具函数
+├── index.ts                # 入口文件
+└── README.md               # 组件文档
+```
+
+### 复杂版目录结构
+
+```
+src/components/example/
+├── components/          # 子组件目录
+│   ├── index.ts        # 子组件统一导出
+│   └── ...             # 具体子组件文件
+├── composables/        # 组合式函数目录
+│   ├── index.ts        # 组合式函数统一导出
+│   └── ...             # 具体组合式函数文件
+├── config/             # 配置目录
+│   ├── index.ts        # 配置统一导出
+│   └── ...             # 具体配置文件
+├── types/              # 类型定义目录
+│   ├── index.ts        # 类型统一导出
+│   └── ...             # 具体类型文件
+├── utils/              # 工具函数目录
+│   ├── index.ts        # 工具函数统一导出
+│   └── ...             # 具体工具函数文件
+├── example/            # 示例目录
+│   └── ...             # 使用示例文件
+├── doc/                # 文档目录
+│   ├── api.md          # API 文档
+│   ├── guide.md        # 使用指南
+│   └── ...             # 其他文档文件
+├── index.ts            # 主入口文件
+└── README.md           # 组件文档
+```
+
+## 开发规范
+
+### 1. 文件命名规范
+
+- **组件文件**: 使用 PascalCase，如 `UserProfile.vue`
+- **组合式函数**: 使用 camelCase，以 `use` 开头，如 `useUserProfile.ts`
+- **类型文件**: 使用 camelCase，如 `userProfile.ts`
+- **配置文件**: 使用 camelCase，如 `userProfile.ts`
+- **工具函数**: 使用 camelCase，如 `userProfile.ts`
+
+### 2. 组件结构规范
+
+#### 主组件文件 (Example.vue)
+
+```vue
+<template>
+  <!-- 使用语义化的 HTML 结构 -->
+  <div class="example-component">
+    <!-- 组件内容 -->
+  </div>
+</template>
+
+<script setup lang="ts">
+// 1. 导入类型定义
+import type { ExampleProps, ExampleEmits } from "./types";
+
+// 2. 导入子组件
+import { SubComponent1, SubComponent2 } from "./components";
+
+// 3. 导入组合式函数
+import { useExample } from "./composables";
+
+// 4. 导入工具函数
+import { formatData } from "./utils";
+
+// 5. 定义 Props
+const props = withDefaults(defineProps<ExampleProps>(), {
+  // 默认值
+});
+
+// 6. 定义 Emits
+const emit = defineEmits<ExampleEmits>();
+
+// 7. 使用组合式函数
+const { state, methods } = useExample(props, emit);
+
+// 8. 计算属性
+const computedValue = computed(() => {
+  // 计算逻辑
+});
+
+// 9. 监听器
+watch(
+  () => props.value,
+  (newValue) => {
+    // 监听逻辑
+  }
+);
+
+// 10. 生命周期
+onMounted(() => {
+  // 挂载逻辑
+});
+</script>
+
+<style scoped>
+/* 使用 Tailwind CSS 类，避免自定义样式 */
+.example-component {
+  @apply flex flex-col gap-4;
+}
+</style>
+```
+
+#### 子组件文件 (SubComponent.vue)
+
+```vue
+<template>
+  <div class="sub-component">
+    <!-- 子组件内容 -->
+  </div>
+</template>
+
+<script setup lang="ts">
+// 1. 导入类型定义
+import type { SubComponentProps } from "../types";
+
+// 2. 定义 Props
+const props = withDefaults(defineProps<SubComponentProps>(), {
+  // 默认值
+});
+
+// 3. 定义 Emits
+const emit = defineEmits<{
+  change: [value: string];
+}>();
+
+// 4. 组件逻辑
+const handleClick = () => {
+  emit("change", "new value");
+};
+</script>
+
+<style scoped>
+.sub-component {
+  @apply p-4 bg-white rounded-lg shadow-sm;
+}
+</style>
+```
+
+### 3. 组合式函数规范 (useExample.ts)
+
+```typescript
+import { ref, computed, watch } from "vue";
+import type { ExampleProps, ExampleEmits } from "../types";
+
+export function useExample(props: ExampleProps, emit: ExampleEmits) {
+  // 1. 响应式状态
+  const state = ref({
+    loading: false,
+    data: null,
+    error: null,
+  });
+
+  // 2. 计算属性
+  const computedValue = computed(() => {
+    return state.value.data?.length || 0;
+  });
+
+  // 3. 方法
+  const methods = {
+    async fetchData() {
+      state.value.loading = true;
+      try {
+        // API 调用逻辑
+        const data = await api.getData();
+        state.value.data = data;
+      } catch (error) {
+        state.value.error = error;
+      } finally {
+        state.value.loading = false;
+      }
+    },
+
+    handleChange(value: string) {
+      emit("change", value);
+    },
+  };
+
+  // 4. 监听器
+  watch(
+    () => props.value,
+    (newValue) => {
+      if (newValue) {
+        methods.fetchData();
+      }
+    }
+  );
+
+  // 5. 返回公共接口
+  return {
+    state: readonly(state),
+    computedValue,
+    ...methods,
+  };
+}
+```
+
+### 4. 类型定义规范 (types/example.ts)
+
+```typescript
+// 1. 基础类型定义
+export interface ExampleData {
+  id: string;
+  name: string;
+  value: string;
+  createdAt: Date;
+}
+
+// 2. Props 类型定义
+export interface ExampleProps {
+  modelValue: string;
+  placeholder?: string;
+  disabled?: boolean;
+  config?: Partial<ExampleConfig>;
+}
+
+// 3. Emits 类型定义
+export interface ExampleEmits {
+  "update:modelValue": [value: string];
+  change: [data: ExampleData];
+  error: [error: Error];
+}
+
+// 4. 配置类型定义
+export interface ExampleConfig {
+  api: {
+    baseUrl: string;
+    timeout: number;
+  };
+  ui: {
+    theme: "light" | "dark";
+    size: "sm" | "md" | "lg";
+  };
+  features: {
+    search: boolean;
+    filter: boolean;
+    sort: boolean;
+  };
+}
+
+// 5. 子组件 Props 类型
+export interface SubComponentProps {
+  value: string;
+  label: string;
+  required?: boolean;
+}
+
+// 6. 工具类型
+export type ExampleStatus = "idle" | "loading" | "success" | "error";
+export type ExampleSize = "sm" | "md" | "lg";
+```
+
+### 5. 配置文件规范 (config/example.ts)
+
+```typescript
+import type { ExampleConfig } from "../types";
+
+// 默认配置
+export const defaultConfig: ExampleConfig = {
+  api: {
+    baseUrl: "/api",
+    timeout: 5000,
+  },
+  ui: {
+    theme: "light",
+    size: "md",
+  },
+  features: {
+    search: true,
+    filter: true,
+    sort: true,
+  },
+};
+
+// 配置合并函数
+export function mergeConfig(userConfig: Partial<ExampleConfig>): ExampleConfig {
+  return {
+    ...defaultConfig,
+    ...userConfig,
+    api: {
+      ...defaultConfig.api,
+      ...userConfig.api,
+    },
+    ui: {
+      ...defaultConfig.ui,
+      ...userConfig.ui,
+    },
+    features: {
+      ...defaultConfig.features,
+      ...userConfig.features,
+    },
+  };
+}
+
+// 配置验证函数
+export function validateConfig(config: Partial<ExampleConfig>): boolean {
+  // 配置验证逻辑
+  return true;
+}
+```
+
+### 6. 工具函数规范 (utils/example.ts)
+
+```typescript
+import type { ExampleData } from "../types";
+
+// 1. 数据处理函数
+export function formatData(data: ExampleData): string {
+  return `${data.name} - ${data.value}`;
+}
+
+// 2. 验证函数
+export function validateValue(value: string): boolean {
+  return value.length > 0;
+}
+
+// 3. 转换函数
+export function transformData(rawData: any[]): ExampleData[] {
+  return rawData.map((item) => ({
+    id: item.id,
+    name: item.name,
+    value: item.value,
+    createdAt: new Date(item.createdAt),
+  }));
+}
+
+// 4. 工具函数
+export function debounce<T extends (...args: any[]) => any>(func: T, delay: number): T {
+  let timeoutId: NodeJS.Timeout;
+  return ((...args: any[]) => {
+    clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => func(...args), delay);
+  }) as T;
+}
+```
+
+### 7. 导出文件规范
+
+#### 主入口文件 (index.ts)
+
+```typescript
+/**
+ * Example 组件模块入口文件
+ * 提供所有相关功能的统一导入入口
+ */
+
+// 主组件
+export { default as Example } from "./Example.vue";
+
+// 子组件
+export * from "./components";
+
+// 组合式函数
+export * from "./composables";
+
+// 类型定义
+export * from "./types";
+
+// 配置
+export * from "./config";
+
+// 工具函数
+export * from "./utils";
+```
+
+#### 子组件导出 (components/index.ts)
+
+```typescript
+/**
+ * Example 子组件统一导出
+ */
+
+export { default as SubComponent1 } from "./SubComponent1.vue";
+export { default as SubComponent2 } from "./SubComponent2.vue";
+```
+
+#### 组合式函数导出 (composables/index.ts)
+
+```typescript
+/**
+ * Example 组合式函数统一导出
+ */
+
+export { useExample } from "./useExample";
+export { useExampleState } from "./useExampleState";
+export { useExampleActions } from "./useExampleActions";
+```
+
+### 8. 文档规范
+
+#### 文档目录结构 (doc/)
+
+```
+doc/
+├── api.md          # API 参考文档
+├── guide.md        # 使用指南
+├── examples.md     # 示例集合
+├── changelog.md    # 更新日志
+└── migration.md    # 迁移指南
+```
+
+### 9. 测试规范
+
+#### 单元测试文件 (Example.test.ts)
+
+```typescript
+import { mount } from "@vue/test-utils";
+import { describe, it, expect } from "vitest";
+import Example from "./Example.vue";
+
+describe("Example", () => {
+  it("renders correctly", () => {
+    const wrapper = mount(Example, {
+      props: {
+        modelValue: "test",
+      },
+    });
+
+    expect(wrapper.exists()).toBe(true);
+  });
+});
+```
+
+### 10. 样式规范
+
+- 优先使用 Tailwind CSS 实用类
+- 避免自定义 CSS，除非必要
+- 使用 CSS 变量进行主题定制
+- 确保响应式设计
+- 使用 FontAwesome 图标
+
+```vue
+<style scoped>
+.example-component {
+  @apply flex flex-col gap-4 p-4 bg-white rounded-lg shadow-sm;
+}
+
+/* 仅在必要时使用自定义样式 */
+.example-component--large {
+  @apply p-6;
+}
+</style>
+```
+
+## 最佳实践
+
+1. **单一职责**: 每个组件只负责一个功能
+2. **组合优于继承**: 使用组合式函数而非继承
+3. **类型安全**: 使用 TypeScript 确保类型安全
+4. **可测试性**: 编写可测试的代码
+5. **可维护性**: 保持代码简洁和可读性
+6. **性能优化**: 合理使用缓存和懒加载
+7. **无障碍访问**: 确保组件可访问性
+8. **国际化**: 支持多语言
+
+## 代码审查清单
+
+- [ ] 组件结构清晰
+- [ ] 类型定义完整
+- [ ] 组合式函数合理
+- [ ] 错误处理完善
+- [ ] 性能优化到位
+- [ ] 测试覆盖充分
+- [ ] 文档完整准确
+- [ ] 样式规范统一

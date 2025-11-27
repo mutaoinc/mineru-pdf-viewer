@@ -1,7 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router'
 
 // Auto-generated route configuration by @wemt/vue-auto-router
-// Generated at: 2025-11-27T03:23:33.221Z 
+// Generated at: 2025-11-27T03:33:18.215Z 
 
 export const autoRoutes: RouteRecordRaw[] = [
   {
@@ -10,14 +10,6 @@ export const autoRoutes: RouteRecordRaw[] = [
     component: () => import('../../views/home.vue'),
     meta: {
       title: 'Home'
-    }
-  },
-  {
-    path: '/pdf/viewer',
-    name: 'pdf-viewer',
-    component: () => import('../../views/pdf/viewer.vue'),
-    meta: {
-      title: 'Pdf Viewer'
     }
   },
   {

@@ -175,20 +175,6 @@ targetScrollTop = scrollRatio * (targetScrollHeight - targetClientHeight)
 - 使用标志位防止循环触发
 - 高亮使用 CSS transition 提升体验
 
-## 📝 项目结构
-
-```
-src/
-├── types/
-│   └── pdf.ts              # PDF 相关类型定义
-├── utils/
-│   ├── markdownParser.ts   # Markdown 解析工具
-│   └── pdfCoordinates.ts   # PDF 坐标转换工具
-└── views/
-    ├── home.vue            # 首页
-    └── pdf/
-        └── viewer.vue      # PDF 查看器主组件
-```
 
 ## 🤝 贡献
 
