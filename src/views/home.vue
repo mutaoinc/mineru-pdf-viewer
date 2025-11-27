@@ -14,7 +14,7 @@
       <h1 class="text-4xl font-bold mb-8 text-gray-800">PDF & Markdown 双向同步查看器</h1>
       <button
         @click="goToViewer"
-        class="px-8 py-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-lg font-medium"
+        class="px-8 py-4 bg-blue-500 text-white rounded-lg hover:bg-blue-700 transition-colors text-lg font-medium"
       >
         打开 PDF 查看器
       </button>

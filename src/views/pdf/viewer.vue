@@ -37,9 +37,9 @@
             v-for="(block, idx) in paraBlocks"
             :key="idx"
             :style="getBlockStyle(block)"
-            class="absolute cursor-pointer transition-all duration-200 border-2 border-blue-400"
+            class="absolute cursor-pointer transition-all duration-200 border border-blue-400"
             :class="{
-              'bg-blue-500 bg-opacity-30':
+              'bg-blue-500 bg-opacity-20':
                 highlightedPdfIndex === block.index ||
                 hoveredPdfIndex === block.index ||
                 hoveredMdIndex === block.index,
@@ -61,13 +61,14 @@
           v-for="(para, idx) in mdParagraphs"
           :key="idx"
           :ref="el => setMdParagraphRef(el, idx)"
-          class="mb-4 p-2 rounded cursor-pointer transition-all duration-200 border-2 border-transparent"
-          :class="{
-            'border-blue-400 bg-blue-500 bg-opacity-30':
-              highlightedMdIndex === para.index ||
-              hoveredMdIndex === para.index ||
-              hoveredPdfIndex === para.index,
-          }"
+          class="mb-4 p-2 cursor-pointer transition-all duration-200 border"
+          :class="
+            highlightedMdIndex === para.index ||
+            hoveredMdIndex === para.index ||
+            hoveredPdfIndex === para.index
+              ? 'border-blue-400 bg-blue-500 bg-opacity-10'
+              : 'border-transparent'
+          "
           @click="handleMdParagraphClick(para.index)"
           @mouseenter="hoveredMdIndex = para.index"
           @mouseleave="hoveredMdIndex = null"
@@ -124,51 +125,46 @@
   // 加载数据
   onMounted(async () => {
     try {
-      console.log('开始加载数据...');
-
       // 加载 API 数据
       const apiResponse = await fetch('/mock/api.json');
       if (!apiResponse.ok) {
         throw new Error(`API 加载失败: ${apiResponse.status}`);
       }
       const apiData: ApiResponse = await apiResponse.json();
-      console.log('API 数据加载成功:', apiData);
+
+      // 从 API 数据中获取 URL，统一从 api.json 获取
+      const layoutUrl = `/mock/${apiData.data.layout_url}`;
+      const mdUrl = `/mock/${apiData.data.full_md_link}`;
 
       // 加载 layout 数据
-      const layoutResponse = await fetch('/mock/layout.json');
+      const layoutResponse = await fetch(layoutUrl);
       if (!layoutResponse.ok) {
         throw new Error(`Layout 加载失败: ${layoutResponse.status}`);
       }
       const layoutData: LayoutData = await layoutResponse.json();
-      console.log('Layout 数据加载成功');
 
       // 加载 Markdown
-      const mdResponse = await fetch('/mock/full.md');
+      const mdResponse = await fetch(mdUrl);
       if (!mdResponse.ok) {
         throw new Error(`Markdown 加载失败: ${mdResponse.status}`);
       }
       const mdText = await mdResponse.text();
-      console.log('Markdown 加载成功');
 
       // 解析数据
       const pageInfo = layoutData.pdf_info[0];
       paraBlocks.value = pageInfo.para_blocks;
       pageHeight.value = pageInfo.page_size[1];
       mdParagraphs.value = parseMarkdownParagraphs(mdText);
-      console.log('数据解析完成，段落数:', paraBlocks.value.length);
 
       // 先设置 loading 为 false，让 DOM 渲染
       loading.value = false;
 
       // 等待 DOM 更新完成后再渲染 PDF
       await nextTick();
-      console.log('DOM 更新完成，Canvas 元素:', pdfCanvas.value);
 
       // 渲染 PDF
       const pdfPath = `/mock/${apiData.data.url}`;
-      console.log('开始加载 PDF:', pdfPath);
       await renderPdf(pdfPath);
-      console.log('PDF 渲染完成');
     } catch (err) {
       console.error('加载错误:', err);
       error.value = `加载失败: ${err}`;
@@ -183,28 +179,17 @@
       return;
     }
 
-    console.log('PDF.js 版本:', pdfjsLib.version);
-    console.log('Worker 路径:', pdfjsLib.GlobalWorkerOptions.workerSrc);
-
     try {
       const loadingTask = pdfjsLib.getDocument(pdfUrl);
-      console.log('PDF 加载任务创建成功');
-
       const pdf = await loadingTask.promise;
-      console.log('PDF 文档加载成功，页数:', pdf.numPages);
-
       const page = await pdf.getPage(1);
-      console.log('第一页加载成功');
-
       const viewport = page.getViewport({ scale: scale.value });
-      console.log('视口尺寸:', viewport.width, 'x', viewport.height);
 
       const canvas = pdfCanvas.value;
       const context = canvas.getContext('2d')!;
 
       canvas.height = viewport.height;
       canvas.width = viewport.width;
-      console.log('Canvas 尺寸设置完成');
 
       const renderContext = {
         canvasContext: context,
@@ -212,7 +197,6 @@
         canvas: canvas,
       };
       await page.render(renderContext).promise;
-      console.log('PDF 渲染完成');
     } catch (err) {
       console.error('PDF 渲染错误:', err);
       throw err;
@@ -222,16 +206,6 @@
   // 获取 PDF 块的样式
   function getBlockStyle(block: ParaBlock) {
     const [x0, y0, x1, y1] = pdfToCanvasCoords(block.bbox, pageHeight.value, scale.value);
-
-    // 调试：打印第一个块的坐标
-    if (block.index === 0) {
-      console.log('第一个块坐标转换:');
-      console.log('  原始 bbox:', block.bbox);
-      console.log('  页面高度:', pageHeight.value);
-      console.log('  缩放比例:', scale.value);
-      console.log('  转换后:', [x0, y0, x1, y1]);
-      console.log('  Canvas 高度:', pdfCanvas.value?.height);
-    }
 
     return {
       left: `${x0}px`,
