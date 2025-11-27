@@ -120,5 +120,30 @@
 </script>
 
 <style scoped>
-  /* 使用 Tailwind CSS 类，避免自定义样式 */
+  /* WebKit 浏览器（Chrome、Edge、Safari） */
+  .overflow-auto::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .overflow-auto::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 4px;
+  }
+
+  .overflow-auto::-webkit-scrollbar-thumb {
+    background: rgba(156, 163, 175, 0.8);
+    border-radius: 4px;
+    transition: background 0.2s ease;
+  }
+
+  .overflow-auto::-webkit-scrollbar-thumb:hover {
+    background: rgba(156, 163, 175, 0.8);
+  }
+
+  /* Firefox 浏览器 */
+  .overflow-auto {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(156, 163, 175, 0.8) transparent;
+  }
 </style>

@@ -2,6 +2,8 @@
 
 基于 Vue 3 + PDF.js + Marked 实现的 PDF 与 Markdown 双向同步高亮与滚动查看器。利用 MinerU 解析 PDF 后的坐标数据，实现左侧 PDF、右侧 Markdown 的精准对应，方便快速核对文档内容。
 
+![预览图片](./preview.png)
+
 ## ✨ 核心功能
 
 - 📄 **PDF 渲染** - 使用 PDF.js 高质量渲染 PDF 文档
@@ -22,33 +24,6 @@
 - **样式框架**: Tailwind CSS 3.4.1
 - **路由管理**: Vue Router 4.5.1
 - **包管理器**: pnpm
-
-## 📁 项目结构
-
-```
-kivii-vue3-template/
-├── public/                 # 静态资源
-│   └── favicon.ico
-├── src/
-│   ├── components/         # 组件目录
-│   ├── composables/        # 组合式函数
-│   ├── router/            # 路由配置
-│   │   └── auto/          # 自动生成的路由
-│   ├── styles/            # 样式文件
-│   │   ├── tailwind.css   # Tailwind CSS
-│   │   └── fontawesome.css # FontAwesome 样式
-│   ├── types/             # TypeScript 类型定义
-│   ├── utils/             # 工具函数
-│   ├── views/             # 页面组件
-│   │   ├── home.vue       # 首页
-│   │   └── 404.vue        # 404 页面
-│   ├── App.vue            # 根组件
-│   └── main.ts            # 应用入口
-├── package.json           # 项目配置
-├── vite.config.ts         # Vite 配置
-├── tailwind.config.js     # Tailwind 配置
-└── tsconfig.json          # TypeScript 配置
-```
 
 ## 🚀 快速开始
 
@@ -71,74 +46,57 @@ pnpm install
 pnpm dev
 ```
 
-访问 [http://localhost:5173](http://localhost:5173) 查看应用，点击"打开 PDF 查看器"按钮进入主功能页面。
+### 使用组件
 
-### 构建生产版本
+在 Vue 组件中导入并使用 `PdfViewer` 组件：
 
-```bash
-# 构建生产版本
-pnpm build
+```vue
+<template>
+  <PdfViewer
+    api-url="/mock/api.json"
+    :scale="1.5"
+    @load="handleLoad"
+    @error="handleError"
+    @block-click="handleBlockClick"
+    @paragraph-click="handleParagraphClick"
+  />
+</template>
 
-# 预览生产构建
-pnpm preview
+<script setup lang="ts">
+  import { PdfViewer } from '@/components/pdf-viewer';
+  import type { ApiResponse } from '@/components/pdf-viewer/types';
+
+  const handleLoad = (data: ApiResponse) => {
+    console.log('数据加载完成:', data);
+  };
+
+  const handleError = (error: Error) => {
+    console.error('加载错误:', error);
+  };
+
+  const handleBlockClick = (index: number) => {
+    console.log('点击了 PDF 文本块:', index);
+  };
+
+  const handleParagraphClick = (index: number) => {
+    console.log('点击了 Markdown 段落:', index);
+  };
+</script>
 ```
 
-### 类型检查
+#### Props 说明
 
-```bash
-# 运行 TypeScript 类型检查
-pnpm type-check
-```
+- `api-url` (string, 必填): MinerU 解析接口的 URL 地址，返回包含 `layout_url`、`full_md_link` 和 `url` 的 JSON 数据
+- `scale` (number, 必填): PDF 渲染的缩放比例，建议值 1.0 - 2.0
 
-## 📖 使用指南
+#### 事件说明
 
-### 功能说明
+组件支持以下事件（可选监听）：
 
-1. **PDF 高亮与同步**
-   - 点击 PDF 中的任意文本块，该块会高亮显示
-   - 右侧 Markdown 会自动滚动到对应段落并高亮
-   - 滚动 PDF 时，Markdown 会按比例同步滚动
-
-2. **Markdown 高亮与同步**
-   - 点击 Markdown 中的任意段落，该段落会高亮显示
-   - 左侧 PDF 会自动滚动到对应区域并高亮
-   - 滚动 Markdown 时，PDF 会按比例同步滚动
-
-3. **数据格式**
-   - `mock/api.json`: MinerU 解析接口数据
-   - `mock/layout.json`: PDF 坐标和段落信息
-   - `mock/full.md`: 完整的 Markdown 文本
-   - `mock/*.pdf`: PDF 原文件
-
-### 自定义数据
-
-如需使用自己的 PDF 文档：
-
-1. 使用 MinerU 解析 PDF，获取 `layout.json` 和 `full.md`
-2. 将文件放入 `mock/` 目录
-3. 更新 `mock/api.json` 中的文件路径
-4. 刷新页面即可查看
-
-## 🔧 配置说明
-
-### Vite 配置
-
-- 支持 Vue 3 和 TypeScript
-- 集成 Vue DevTools
-- 配置路径别名 `@` 指向 `src` 目录
-- 自动路由插件
-
-### Tailwind 配置
-
-- 扫描 `src` 目录下的所有 Vue、JS、TS 文件
-- 支持响应式设计
-- 可扩展主题配置
-
-### TypeScript 配置
-
-- 严格的类型检查
-- 支持 Vue 3 类型推导
-- 路径映射支持
+- `@load`: 数据加载完成时触发，参数为 `ApiResponse`
+- `@error`: 加载出错时触发，参数为 `Error`
+- `@block-click`: 点击 PDF 文本块时触发，参数为 `index: number`
+- `@paragraph-click`: 点击 Markdown 段落时触发，参数为 `index: number`
 
 ## 🔍 技术实现
 
@@ -148,8 +106,8 @@ PDF 坐标系统原点在左下角，浏览器坐标系统原点在左上角，�
 
 ```typescript
 // PDF 坐标 [x0, y0, x1, y1] 转换为 Canvas 坐标
-const canvasY0 = (pageHeight - pdfY1) * scale
-const canvasY1 = (pageHeight - pdfY0) * scale
+const canvasY0 = (pageHeight - pdfY1) * scale;
+const canvasY1 = (pageHeight - pdfY0) * scale;
 ```
 
 ### 段落映射
@@ -165,8 +123,8 @@ const canvasY1 = (pageHeight - pdfY0) * scale
 使用滚动比例实现双向同步：
 
 ```typescript
-const scrollRatio = scrollTop / (scrollHeight - clientHeight)
-targetScrollTop = scrollRatio * (targetScrollHeight - targetClientHeight)
+const scrollRatio = scrollTop / (scrollHeight - clientHeight);
+targetScrollTop = scrollRatio * (targetScrollHeight - targetClientHeight);
 ```
 
 ### 性能优化
@@ -175,6 +133,64 @@ targetScrollTop = scrollRatio * (targetScrollHeight - targetClientHeight)
 - 使用标志位防止循环触发
 - 高亮使用 CSS transition 提升体验
 
+## 📁 项目结构
+
+```
+kivii-vue3-template/
+├── public/                 # 静态资源
+│   ├── favicon.ico        # 网站图标
+│   ├── pdf.worker.min.mjs # PDF.js Worker 文件
+├── mock/                  # 模拟数据目录
+│   ├── api.json           # MinerU 解析接口数据
+│   ├── layout.json        # PDF 坐标和段落信息
+│   ├── full.md            # 完整的 Markdown 文本
+│   └── *.pdf              # PDF 原文件
+├── scripts/               # 脚本目录
+├── src/
+│   ├── components/        # 组件目录
+│   │   └── pdf-viewer/    # PDF 查看器组件
+│   │       ├── composables/     # 组合式函数
+│   │       │   ├── index.ts     # 导出文件
+│   │       │   └── usePdfViewer.ts # PDF 查看器逻辑
+│   │       ├── types/           # 类型定义
+│   │       │   └── index.ts     # 类型导出
+│   │       ├── utils/           # 工具函数
+│   │       │   ├── index.ts     # 导出文件
+│   │       │   ├── markdownParser.ts # Markdown 解析工具
+│   │       │   └── pdfCoordinates.ts # PDF 坐标转换工具
+│   │       ├── index.ts         # 组件导出
+│   │       ├── PdfViewer.vue    # 主组件
+│   │       └── README.md         # 组件文档
+│   ├── composables/       # 全局组合式函数
+│   ├── router/            # 路由配置
+│   │   ├── auto/          # 自动生成的路由
+│   │   │   ├── config.ts  # 路由配置
+│   │   │   └── routes.ts  # 路由定义
+│   │   ├── guards.ts      # 路由守卫
+│   │   └── index.ts       # 路由入口
+│   ├── styles/            # 样式文件
+│   │   ├── tailwind.css   # Tailwind CSS
+│   │   └── fontawesome.css # FontAwesome 样式
+│   ├── types/             # TypeScript 类型定义
+│   ├── utils/             # 工具函数
+│   ├── views/             # 页面组件
+│   │   ├── home.vue       # 首页
+│   │   └── 404.vue        # 404 页面
+│   ├── App.vue            # 根组件
+│   └── main.ts            # 应用入口
+├── env.d.ts               # 环境类型定义
+├── typed-router.d.ts      # 路由类型定义
+├── index.html             # HTML 入口文件
+├── package.json           # 项目配置
+├── package.cjs            # CommonJS 包配置
+├── pnpm-lock.yaml         # pnpm 锁文件
+├── vite.config.ts         # Vite 配置
+├── tailwind.config.js     # Tailwind 配置
+├── postcss.config.js      # PostCSS 配置
+├── tsconfig.json          # TypeScript 配置
+├── tsconfig.app.json      # 应用 TypeScript 配置
+└── tsconfig.node.json     # Node TypeScript 配置
+```
 
 ## 🤝 贡献
 
