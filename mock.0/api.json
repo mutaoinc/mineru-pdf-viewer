@@ -1,9 +1,9 @@
 {
     "code": 0,
     "msg": "ok",
-    "trace_id": "882723230e4464d9be32caefbccf9f37",
+    "trace_id": "1b0952f985d3f572327c8b7f77e51c82",
     "data": {
-        "task_id": "4d192d6f-1630-456b-8571-3a4c477f7edf",
+        "task_id": "5b106993-5926-4267-99e1-76a14b6d3fcc",
         "state": "done",
         "err_msg": "",
         "full_zip_url": "",
@@ -13,8 +13,8 @@
         "url": "test.pdf",
         "type": "pdf",
         "file_info": {
-            "pages": 3,
-            "file_size": 4099731
+            "pages": 1,
+            "file_size": 97358
         },
         "model_version": "vlm2.6.4",
         "is_chem": false

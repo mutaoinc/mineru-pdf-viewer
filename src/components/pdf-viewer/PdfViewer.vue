@@ -40,12 +40,12 @@
             class="absolute cursor-pointer transition-all duration-200 border border-blue-400"
             :class="{
               'bg-blue-500 bg-opacity-20':
-                highlightedPdfIndex === block.index ||
-                hoveredPdfIndex === block.index ||
-                hoveredMdIndex === block.index,
+                highlightedPdfIndex === block.uniqueId ||
+                hoveredPdfIndex === block.uniqueId ||
+                hoveredMdIndex === block.uniqueId,
             }"
-            @click="handlePdfBlockClick(block.index)"
-            @mouseenter="() => (hoveredPdfIndex = block.index)"
+            @click="handlePdfBlockClick(block.uniqueId)"
+            @mouseenter="() => (hoveredPdfIndex = block.uniqueId)"
             @mouseleave="() => (hoveredPdfIndex = null)"
           ></div>
         </div>
@@ -77,17 +77,17 @@
           <!-- 普通段落 -->
           <div
             v-else
-            :ref="el => setMdParagraphRef(el, idx)"
+            :ref="el => setMdParagraphRef(el, para.uniqueId)"
             class="p-2 cursor-pointer transition-all duration-200 border"
             :class="
-              highlightedMdIndex === para.index ||
-              hoveredMdIndex === para.index ||
-              hoveredPdfIndex === para.index
+              highlightedMdIndex === para.uniqueId ||
+              hoveredMdIndex === para.uniqueId ||
+              hoveredPdfIndex === para.uniqueId
                 ? 'border-blue-400 bg-blue-500 bg-opacity-10'
                 : 'border-transparent'
             "
-            @click="handleMdParagraphClick(para.index)"
-            @mouseenter="() => (hoveredMdIndex = para.index)"
+            @click="handleMdParagraphClick(para.uniqueId)"
+            @mouseenter="() => (hoveredMdIndex = para.uniqueId)"
             @mouseleave="() => (hoveredMdIndex = null)"
             v-html="renderMarkdown(para.content)"
           ></div>

@@ -12,7 +12,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
 export function usePdfViewer(
   props: PdfViewerProps,
-  emit: (event: keyof PdfViewerEmits, ...args: any[]) => void
+  emit: any
 ) {
   // 响应式状态
   const loading = ref(true);
@@ -22,9 +22,12 @@ export function usePdfViewer(
   const mdContainer = ref<HTMLDivElement | null>(null);
   const mdParagraphRefs = ref<Map<number, HTMLElement>>(new Map());
 
+  // 扩展块类型，添加唯一 ID 和页面索引
+  type ExtendedBlock = ParaBlock & { uniqueId: number; pageIdx: number };
+
   // 数据
-  const paraBlocks = ref<ParaBlock[]>([]);
-  const mdParagraphs = ref<Array<{ content: string; index: number; isPageBreak?: boolean; pageNum?: number }>>([]);
+  const paraBlocks = ref<ExtendedBlock[]>([]);
+  const mdParagraphs = ref<Array<{ content: string; uniqueId: number; isPageBreak?: boolean; pageNum?: number }>>([]);
   const pageHeight = ref(0);
   const scale = ref(props.scale);
   const pdfPages = ref<Array<{ pageIdx: number; pageSize: [number, number]; paraBlocks: ParaBlock[] }>>([]);
@@ -40,18 +43,19 @@ export function usePdfViewer(
   let isScrollingMd = false;
   let scrollTimeout: number | null = null;
 
-  // 展开嵌套的块（如 list、image 等类型中的 blocks）
-  const flattenBlocks = (blocks: ParaBlock[]): ParaBlock[] => {
-    const result: ParaBlock[] = [];
+  // 展开嵌套的块（如 list、image 等类型中的 blocks），并添加唯一 ID
+  let globalUniqueId = 0;
+  const flattenBlocks = (blocks: ParaBlock[], pageIdx: number): ExtendedBlock[] => {
+    const result: ExtendedBlock[] = [];
     
     for (const block of blocks) {
       // 如果块有 blocks 属性（如 list、image 类型），展开子块
       if ('blocks' in block && Array.isArray(block.blocks)) {
         // 递归展开子块
-        result.push(...flattenBlocks(block.blocks as ParaBlock[]));
+        result.push(...flattenBlocks(block.blocks as ParaBlock[], pageIdx));
       } else {
-        // 普通块直接添加
-        result.push(block);
+        // 普通块直接添加，并分配唯一 ID 和页面索引
+        result.push({ ...block, uniqueId: globalUniqueId++, pageIdx });
       }
     }
     
@@ -60,18 +64,27 @@ export function usePdfViewer(
 
   // 在 Markdown 段落中插入页码分隔符
   const insertPageBreaks = (
-    paragraphs: Array<{ content: string; index: number }>,
-    pdfInfo: any[]
-  ): Array<{ content: string; index: number; isPageBreak?: boolean; pageNum?: number }> => {
-    const result: Array<{ content: string; index: number; isPageBreak?: boolean; pageNum?: number }> = [];
+    paragraphs: Array<{ content: string; uniqueId: number }>,
+    allBlocks: ExtendedBlock[]
+  ): Array<{ content: string; uniqueId: number; isPageBreak?: boolean; pageNum?: number }> => {
+    const result: Array<{ content: string; uniqueId: number; isPageBreak?: boolean; pageNum?: number }> = [];
     
-    // 获取每页的最后一个块的 index
-    const pageEndIndices: number[] = [];
-    for (const page of pdfInfo) {
-      const flattenedBlocks = flattenBlocks(page.para_blocks);
-      if (flattenedBlocks.length > 0) {
-        const maxIndex = Math.max(...flattenedBlocks.map(b => b.index));
-        pageEndIndices.push(maxIndex);
+    // 根据块的 pageIdx 计算每页的最后一个 uniqueId
+    const pageEndUniqueIds: Map<number, number> = new Map();
+    
+    for (const block of allBlocks) {
+      const currentMax = pageEndUniqueIds.get(block.pageIdx) || -1;
+      if (block.uniqueId > currentMax) {
+        pageEndUniqueIds.set(block.pageIdx, block.uniqueId);
+      }
+    }
+    
+    // 转换为数组（按页面顺序）
+    const sortedPageEndIds: number[] = [];
+    for (let i = 0; i < pdfPages.value.length; i++) {
+      const endId = pageEndUniqueIds.get(i);
+      if (endId !== undefined) {
+        sortedPageEndIds.push(endId);
       }
     }
     
@@ -81,12 +94,12 @@ export function usePdfViewer(
       const para = paragraphs[i];
       
       // 检查是否需要在此段落前插入页码分隔符
-      if (currentPageIdx < pageEndIndices.length - 1 && para.index > pageEndIndices[currentPageIdx]) {
+      if (currentPageIdx < sortedPageEndIds.length - 1 && para.uniqueId > sortedPageEndIds[currentPageIdx]) {
         currentPageIdx++;
         // 插入页码分隔符（从第2页开始显示）
         result.push({
           content: '',
-          index: -1, // 特殊标记
+          uniqueId: -1, // 特殊标记
           isPageBreak: true,
           pageNum: currentPageIdx + 1, // pageIdx 从 0 开始，显示从 1 开始
         });
@@ -138,32 +151,37 @@ export function usePdfViewer(
       const mdText = await mdResponse.text();
 
       // 解析数据 - 支持多页和嵌套块
+      // 重置全局唯一 ID 计数器
+      globalUniqueId = 0;
+      
+      // 先保存页面信息（在展开块之前）
       pdfPages.value = layoutData.pdf_info.map(page => ({
         pageIdx: page.page_idx,
         pageSize: page.page_size,
         paraBlocks: page.para_blocks,
       }));
       
-      // 合并所有页面的 paraBlocks 并展开嵌套块
-      paraBlocks.value = layoutData.pdf_info.flatMap(page => flattenBlocks(page.para_blocks));
+      // 合并所有页面的 paraBlocks 并展开嵌套块（按页面顺序）
+      paraBlocks.value = layoutData.pdf_info.flatMap(page => 
+        flattenBlocks(page.para_blocks, page.page_idx)
+      );
       
       // 使用第一页的高度作为参考（假设所有页面高度相同）
       pageHeight.value = layoutData.pdf_info[0].page_size[1];
       
-      // 解析 Markdown，使用 layout 中的实际 index
+      // 解析 Markdown，使用唯一 ID
       const baseParagraphs = parseMarkdownParagraphs(mdText);
       
-      // 将 Markdown 段落的 index 映射到 layout 中的实际 index
-      const sortedBlocks = [...paraBlocks.value].sort((a, b) => a.index - b.index);
+      // 将 Markdown 段落映射到对应的唯一 ID
       const mappedParagraphs = baseParagraphs.map((para, idx) => {
-        if (idx < sortedBlocks.length) {
-          return { ...para, index: sortedBlocks[idx].index };
+        if (idx < paraBlocks.value.length) {
+          return { ...para, uniqueId: paraBlocks.value[idx].uniqueId };
         }
-        return para;
+        return { ...para, uniqueId: -1 };
       });
       
       // 插入页码分隔符
-      mdParagraphs.value = insertPageBreaks(mappedParagraphs, layoutData.pdf_info);
+      mdParagraphs.value = insertPageBreaks(mappedParagraphs, paraBlocks.value);
 
       // 先设置 loading 为 false，让 DOM 渲染
       loading.value = false;
@@ -238,15 +256,16 @@ export function usePdfViewer(
     }
   };
 
-  // 在页面的块中查找（包括嵌套块）
-  const findBlockInPage = (blocks: ParaBlock[], targetIndex: number): boolean => {
+  // 在页面的块中查找（包括嵌套块）- 使用 uniqueId
+  const findBlockInPage = (blocks: ParaBlock[], targetUniqueId: number): boolean => {
     for (const block of blocks) {
-      if (block.index === targetIndex) {
+      const extBlock = block as ExtendedBlock;
+      if (extBlock.uniqueId === targetUniqueId) {
         return true;
       }
       // 检查嵌套块
       if ('blocks' in block && Array.isArray(block.blocks)) {
-        if (findBlockInPage(block.blocks as ParaBlock[], targetIndex)) {
+        if (findBlockInPage(block.blocks as ParaBlock[], targetUniqueId)) {
           return true;
         }
       }
@@ -255,16 +274,9 @@ export function usePdfViewer(
   };
 
   // 获取 PDF 块的样式 - 支持多页
-  const getBlockStyle = (block: ParaBlock) => {
-    // 找到该 block 所属的页面索引
-    let foundPageIdx = 0;
-    
-    for (let i = 0; i < pdfPages.value.length; i++) {
-      if (findBlockInPage(pdfPages.value[i].paraBlocks, block.index)) {
-        foundPageIdx = i;
-        break;
-      }
-    }
+  const getBlockStyle = (block: ExtendedBlock) => {
+    // 使用块自带的 pageIdx
+    const foundPageIdx = block.pageIdx;
     
     // 计算之前所有页面的累积高度
     let cumulativeHeight = 0;
@@ -289,13 +301,13 @@ export function usePdfViewer(
   };
 
   // PDF 块点击事件
-  const handlePdfBlockClick = (index: number) => {
-    highlightedPdfIndex.value = index;
-    highlightedMdIndex.value = index;
-    emit('blockClick', index);
+  const handlePdfBlockClick = (uniqueId: number) => {
+    highlightedPdfIndex.value = uniqueId;
+    highlightedMdIndex.value = uniqueId;
+    emit('blockClick', uniqueId);
 
     // 滚动到对应的 Markdown 段落
-    const mdElement = mdParagraphRefs.value.get(index);
+    const mdElement = mdParagraphRefs.value.get(uniqueId);
     if (mdElement && mdContainer.value) {
       isScrollingPdf = true;
       mdElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -308,17 +320,26 @@ export function usePdfViewer(
   };
 
   // Markdown 段落点击事件
-  const handleMdParagraphClick = (index: number) => {
-    highlightedMdIndex.value = index;
-    highlightedPdfIndex.value = index;
-    emit('paragraphClick', index);
+  const handleMdParagraphClick = (uniqueId: number) => {
+    highlightedMdIndex.value = uniqueId;
+    highlightedPdfIndex.value = uniqueId;
+    emit('paragraphClick', uniqueId);
 
     // 滚动到对应的 PDF 块
-    const block = paraBlocks.value.find(b => b.index === index);
+    const block = paraBlocks.value.find(b => b.uniqueId === uniqueId);
     if (block && pdfContainer.value) {
+      // 使用块自带的 pageIdx
+      const foundPageIdx = block.pageIdx;
+      
+      // 计算累积高度
+      let cumulativeHeight = 0;
+      for (let i = 0; i < foundPageIdx; i++) {
+        cumulativeHeight += pdfPages.value[i].pageSize[1] * scale.value;
+      }
+      
       const [, y0] = pdfToCanvasCoords(block.bbox, pageHeight.value, scale.value);
       isScrollingMd = true;
-      pdfContainer.value.scrollTo({ top: y0 - 100, behavior: 'smooth' });
+      pdfContainer.value.scrollTo({ top: y0 + cumulativeHeight - 100, behavior: 'smooth' });
 
       if (scrollTimeout) clearTimeout(scrollTimeout);
       scrollTimeout = window.setTimeout(() => {
