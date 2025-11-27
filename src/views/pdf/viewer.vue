@@ -222,6 +222,17 @@
   // 获取 PDF 块的样式
   function getBlockStyle(block: ParaBlock) {
     const [x0, y0, x1, y1] = pdfToCanvasCoords(block.bbox, pageHeight.value, scale.value);
+
+    // 调试：打印第一个块的坐标
+    if (block.index === 0) {
+      console.log('第一个块坐标转换:');
+      console.log('  原始 bbox:', block.bbox);
+      console.log('  页面高度:', pageHeight.value);
+      console.log('  缩放比例:', scale.value);
+      console.log('  转换后:', [x0, y0, x1, y1]);
+      console.log('  Canvas 高度:', pdfCanvas.value?.height);
+    }
+
     return {
       left: `${x0}px`,
       top: `${y0}px`,
