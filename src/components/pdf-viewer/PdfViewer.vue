@@ -57,23 +57,41 @@
         class="col-span-1 overflow-auto p-8 bg-white"
         @scroll="handleMdScroll"
       >
-        <div
+        <template
           v-for="(para, idx) in mdParagraphs"
           :key="idx"
-          :ref="el => setMdParagraphRef(el, idx)"
-          class="mb-4 p-2 cursor-pointer transition-all duration-200 border"
-          :class="
-            highlightedMdIndex === para.index ||
-            hoveredMdIndex === para.index ||
-            hoveredPdfIndex === para.index
-              ? 'border-blue-400 bg-blue-500 bg-opacity-10'
-              : 'border-transparent'
-          "
-          @click="handleMdParagraphClick(para.index)"
-          @mouseenter="() => (hoveredMdIndex = para.index)"
-          @mouseleave="() => (hoveredMdIndex = null)"
-          v-html="renderMarkdown(para.content)"
-        ></div>
+        >
+          <!-- 页码分隔符 -->
+          <div
+            v-if="para.isPageBreak"
+            class="relative mt-1 mb-1 text-sm"
+          >
+            <div class="absolute inset-0 flex items-center">
+              <div class="w-full border-t border-neutral-200"></div>
+            </div>
+            <div class="relative flex justify-center">
+              <span class="px-4 bg-white text-black/[0.35]">第 {{ para.pageNum }} 页</span>
+            </div>
+          </div>
+
+          <!-- 普通段落 -->
+          <div
+            v-else
+            :ref="el => setMdParagraphRef(el, idx)"
+            class="p-2 cursor-pointer transition-all duration-200 border"
+            :class="
+              highlightedMdIndex === para.index ||
+              hoveredMdIndex === para.index ||
+              hoveredPdfIndex === para.index
+                ? 'border-blue-400 bg-blue-500 bg-opacity-10'
+                : 'border-transparent'
+            "
+            @click="handleMdParagraphClick(para.index)"
+            @mouseenter="() => (hoveredMdIndex = para.index)"
+            @mouseleave="() => (hoveredMdIndex = null)"
+            v-html="renderMarkdown(para.content)"
+          ></div>
+        </template>
       </div>
     </div>
   </div>

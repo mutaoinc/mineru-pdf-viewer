@@ -12,19 +12,44 @@ export function parseMarkdownParagraphs(
   const paragraphs: Array<{ content: string; index: number }> = [];
   let currentParagraph = '';
   let index = 0;
+  let inListBlock = false;
 
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     const trimmedLine = line.trim();
+    const nextLine = i < lines.length - 1 ? lines[i + 1].trim() : '';
 
     if (trimmedLine === '') {
       // 空行表示段落结束
       if (currentParagraph) {
         paragraphs.push({ content: currentParagraph, index: index++ });
         currentParagraph = '';
+        inListBlock = false;
       }
     } else {
-      // 累积当前段落
-      currentParagraph += (currentParagraph ? '\n' : '') + line;
+      // 检测是否是列表项（以两个空格结尾的行，表示 Markdown 的硬换行）
+      const isListItem = line.endsWith('  ') && nextLine !== '';
+      
+      if (isListItem) {
+        // 列表项：每行作为独立段落
+        if (currentParagraph) {
+          paragraphs.push({ content: currentParagraph, index: index++ });
+        }
+        paragraphs.push({ content: line.trimEnd(), index: index++ });
+        currentParagraph = '';
+        inListBlock = true;
+      } else if (inListBlock && trimmedLine !== '' && !line.startsWith('#')) {
+        // 在列表块中的非空行，作为独立段落
+        if (currentParagraph) {
+          paragraphs.push({ content: currentParagraph, index: index++ });
+        }
+        paragraphs.push({ content: line, index: index++ });
+        currentParagraph = '';
+      } else {
+        // 普通段落：累积多行
+        currentParagraph += (currentParagraph ? '\n' : '') + line;
+        inListBlock = false;
+      }
     }
   }
 
