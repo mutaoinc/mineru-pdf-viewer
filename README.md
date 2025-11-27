@@ -178,7 +178,6 @@ kivii-vue3-template/
 │   │   └── 404.vue        # 404 页面
 │   ├── App.vue            # 根组件
 │   └── main.ts            # 应用入口
-├── env.d.ts               # 环境类型定义
 ├── typed-router.d.ts      # 路由类型定义
 ├── index.html             # HTML 入口文件
 ├── package.json           # 项目配置
