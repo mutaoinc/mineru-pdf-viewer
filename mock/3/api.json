@@ -1,0 +1,22 @@
+{
+    "code": 0,
+    "msg": "ok",
+    "trace_id": "86624b42fb5cda01c3e4052f1b66aecc",
+    "data": {
+        "task_id": "977202ca-e286-4a8e-ae67-9baffd86f0df",
+        "state": "done",
+        "err_msg": "",
+        "full_zip_url": "https://cdn-mineru.openxlab.org.cn/pdf/2025-11-25/64d99021-d5b6-4233-b4f0-068e0438aa4a.zip",
+        "layout_url": "https://cdn-mineru.openxlab.org.cn/result/2025-11-25/64d99021-d5b6-4233-b4f0-068e0438aa4a/layout.json",
+        "full_md_link": "https://cdn-mineru.openxlab.org.cn/result/2025-11-25/64d99021-d5b6-4233-b4f0-068e0438aa4a/full.md",
+        "file_name": "GBT.pdf",
+        "url": "https://cdn-mineru.openxlab.org.cn/result/2025-11-25/64d99021-d5b6-4233-b4f0-068e0438aa4a/9d87e9ac-595b-4723-a0b6-1bb5725dd69e_origin.pdf",
+        "type": "pdf",
+        "file_info": {
+            "pages": 18,
+            "file_size": 3012762
+        },
+        "model_version": "vlm2.6.4",
+        "is_chem": false
+    }
+}

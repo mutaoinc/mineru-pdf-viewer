@@ -31,6 +31,7 @@ export function usePdfViewer(
   const pageHeight = ref(0);
   const scale = ref(props.scale);
   const pdfPages = ref<Array<{ pageIdx: number; pageSize: [number, number]; paraBlocks: ParaBlock[] }>>([]);
+  const renderedPageHeights = ref<number[]>([]); // 存储实际渲染的每页高度
 
   // 高亮状态
   const highlightedPdfIndex = ref<number | null>(null);
@@ -219,24 +220,29 @@ export function usePdfViewer(
       // 获取总页数
       const numPages = pdf.numPages;
       
-      // 获取第一页以确定尺寸
-      const firstPage = await pdf.getPage(1);
-      const firstViewport = firstPage.getViewport({ scale: scale.value });
+      // 先获取所有页面的viewport以计算总高度
+      const viewports = [];
+      let totalHeight = 0;
+      for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const viewport = page.getViewport({ scale: scale.value });
+        viewports.push(viewport);
+        renderedPageHeights.value.push(viewport.height); // 保存实际渲染高度
+        totalHeight += viewport.height;
+      }
       
       const canvas = pdfCanvas.value;
       const context = canvas.getContext('2d')!;
       
-      // 设置 canvas 尺寸为所有页面的总高度
-      canvas.width = firstViewport.width;
-      canvas.height = firstViewport.height * numPages;
+      // 设置 canvas 尺寸为所有页面的实际总高度
+      canvas.width = viewports[0].width;
+      canvas.height = totalHeight;
       
       // 渲染所有页面
+      let yOffset = 0;
       for (let pageNum = 1; pageNum <= numPages; pageNum++) {
         const page = await pdf.getPage(pageNum);
-        const viewport = page.getViewport({ scale: scale.value });
-        
-        // 计算当前页面在 canvas 上的 Y 偏移
-        const yOffset = (pageNum - 1) * viewport.height;
+        const viewport = viewports[pageNum - 1];
         
         // 创建临时 canvas 用于渲染单页
         const tempCanvas = document.createElement('canvas');
@@ -253,6 +259,9 @@ export function usePdfViewer(
         
         // 将临时 canvas 绘制到主 canvas 的正确位置
         context.drawImage(tempCanvas, 0, yOffset);
+        
+        // 累加当前页面高度
+        yOffset += viewport.height;
       }
     } catch (err) {
       console.error('PDF 渲染错误:', err);
@@ -282,10 +291,10 @@ export function usePdfViewer(
     // 使用块自带的 pageIdx
     const foundPageIdx = block.pageIdx;
     
-    // 计算之前所有页面的累积高度
+    // 计算之前所有页面的累积高度（使用实际渲染的高度）
     let cumulativeHeight = 0;
     for (let i = 0; i < foundPageIdx; i++) {
-      cumulativeHeight += pdfPages.value[i].pageSize[1] * scale.value;
+      cumulativeHeight += renderedPageHeights.value[i] || 0;
     }
     
     // 计算坐标，加上之前页面的累积高度
@@ -335,10 +344,10 @@ export function usePdfViewer(
       // 使用块自带的 pageIdx
       const foundPageIdx = block.pageIdx;
       
-      // 计算累积高度
+      // 计算累积高度（使用实际渲染的高度）
       let cumulativeHeight = 0;
       for (let i = 0; i < foundPageIdx; i++) {
-        cumulativeHeight += pdfPages.value[i].pageSize[1] * scale.value;
+        cumulativeHeight += renderedPageHeights.value[i] || 0;
       }
       
       const [, y0] = pdfToCanvasCoords(block.bbox, pageHeight.value, scale.value);

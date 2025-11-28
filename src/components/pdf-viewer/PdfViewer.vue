@@ -173,4 +173,47 @@
     scrollbar-width: thin;
     scrollbar-color: rgba(156, 163, 175, 0.8) transparent;
   }
+
+  /* Markdown 渲染样式 */
+  :deep(table) {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.875rem;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+  }
+
+  :deep(table thead) {
+    background-color: #f3f4f6;
+  }
+
+  :deep(table th) {
+    padding: 0.75rem;
+    text-align: left;
+    font-weight: 600;
+    color: #374151;
+    border: 1px solid #e5e7eb;
+  }
+
+  :deep(table td) {
+    padding: 0.75rem;
+    border: 1px solid #e5e7eb;
+    color: #1f2937;
+  }
+
+  :deep(table tbody tr:nth-child(even)) {
+    background-color: #f9fafb;
+  }
+
+  :deep(table tbody tr:hover) {
+    background-color: #f3f4f6;
+  }
+
+  :deep(img) {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+    margin: 1rem 0;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+  }
 </style>
