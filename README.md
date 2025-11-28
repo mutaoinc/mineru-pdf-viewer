@@ -7,10 +7,18 @@
 ## ✨ 核心功能
 
 - 📄 **PDF 渲染** - 使用 PDF.js 高质量渲染 PDF 文档
-- 📝 **Markdown 渲染** - 使用 Marked 解析并渲染 Markdown 内容
+- 📝 **Markdown 渲染** - 使用 Marked 解析并渲染 Markdown 内容，支持 KaTeX 数学公式
 - 🎯 **双向高亮** - 点击 PDF 或 Markdown 段落，对应内容高亮显示
+- 🖱️ **鼠标悬停高亮** - 鼠标悬停在内容上时自动高亮对应区域
 - 🔄 **双向滚动同步** - 滚动任意一侧，另一侧自动同步到对应位置
 - 📍 **精准坐标映射** - 基于 MinerU 输出的坐标数据实现精准对应
+- 📑 **页面导航** - 支持上一页/下一页/跳转指定页面
+- 🔍 **缩放控制** - 支持放大/缩小 PDF 显示（0.5x - 3.0x）
+- 👁️ **边框显示切换** - 可切换显示/隐藏 PDF 文本块边框
+- 📋 **页眉页脚控制** - 可切换显示/隐藏 Markdown 中的页眉页脚内容
+- ✏️ **段落编辑** - 双击 Markdown 段落即可编辑，支持 Esc/Ctrl+Enter 保存
+- 💾 **Markdown 导出** - 一键导出当前 Markdown 内容为文件
+- 📄 **页码分隔符** - Markdown 中显示页码分隔符，清晰标识页面边界
 - 🎨 **响应式布局** - 左右分屏，支持独立滚动
 - ⚡ **性能优化** - 滚动节流处理，流畅的交互体验
 
@@ -19,10 +27,12 @@
 - **前端框架**: Vue 3.5.17
 - **PDF 渲染**: PDF.js 5.4.394
 - **Markdown 解析**: Marked 17.0.1
+- **数学公式**: KaTeX 0.16.25
+- **图标库**: FontAwesome 6.7.2
 - **构建工具**: Vite 7.0.0
 - **类型系统**: TypeScript 5.8.0
 - **样式框架**: Tailwind CSS 3.4.1
-- **路由管理**: Vue Router 4.5.1
+- **路由管理**: Vue Router 4.5.1 + @wemt/vue3-auto-router 1.0.25
 - **包管理器**: pnpm
 
 ## 🚀 快速开始
@@ -92,7 +102,7 @@ pnpm dev
 #### Props 说明
 
 - `api-url` (string, 必填): MinerU 解析接口的 URL 地址，返回包含 `layout_url`、`full_md_link` 和 `url` 的 JSON 数据
-- `scale` (number, 必填): PDF 渲染的缩放比例，建议值 1.0 - 2.0
+- `scale` (number, 必填): PDF 渲染的基础缩放比例，建议值 1.0 - 2.0（可通过工具栏进一步缩放）
 
 #### 事件说明
 
@@ -100,8 +110,8 @@ pnpm dev
 
 - `@load`: 数据加载完成时触发，参数为 `ApiResponse`
 - `@error`: 加载出错时触发，参数为 `Error`
-- `@block-click`: 点击 PDF 文本块时触发，参数为 `index: number`
-- `@paragraph-click`: 点击 Markdown 段落时触发，参数为 `index: number`
+- `@block-click`: 点击 PDF 文本块时触发，参数为 `index: number`（文本块的 uniqueId）
+- `@paragraph-click`: 点击 Markdown 段落时触发，参数为 `index: number`（段落的 uniqueId）
 - `@paragraph-edit`: 编辑 Markdown 段落完成时触发（失去焦点、按 Esc 或 Ctrl+Enter），参数为 `uniqueId: number, content: string`
 
 ## 🔍 技术实现
@@ -138,6 +148,26 @@ targetScrollTop = scrollRatio * (targetScrollHeight - targetClientHeight);
 - 滚动事件使用 150ms 节流
 - 使用标志位防止循环触发
 - 高亮使用 CSS transition 提升体验
+- PDF 缩放使用 CSS transform，无需重新渲染
+
+### Markdown 编辑
+
+- 双击段落进入编辑模式
+- 支持 Esc 或 Ctrl+Enter 保存并退出编辑
+- 自动过滤连续空行，保持格式整洁
+- 编辑完成后触发 `paragraph-edit` 事件
+
+### 工具栏功能
+
+- **PDF 工具栏**：
+  - 上一页/下一页按钮
+  - 页码输入框（支持直接跳转）
+  - 缩放控制（放大/缩小，显示当前缩放百分比）
+  - 文本块边框显示/隐藏切换
+
+- **Markdown 工具栏**：
+  - 导出 Markdown 文件
+  - 页眉页脚显示/隐藏切换
 
 ## 📁 项目结构
 
@@ -145,19 +175,21 @@ targetScrollTop = scrollRatio * (targetScrollHeight - targetClientHeight);
 kivii-vue3-template/
 ├── public/                 # 静态资源
 │   ├── favicon.ico        # 网站图标
-│   ├── pdf.worker.min.mjs # PDF.js Worker 文件
+│   └── pdf.worker.min.mjs # PDF.js Worker 文件
 ├── mock/                  # 模拟数据目录
-│   ├── api.json           # MinerU 解析接口数据
-│   ├── layout.json        # PDF 坐标和段落信息
-│   ├── full.md            # 完整的 Markdown 文本
-│   └── *.pdf              # PDF 原文件
-├── scripts/               # 脚本目录
+│   ├── 1/                 # 示例数据 1
+│   │   ├── api.json       # MinerU 解析接口数据
+│   │   ├── layout.json    # PDF 坐标和段落信息
+│   │   ├── full.md        # 完整的 Markdown 文本
+│   │   └── *.pdf          # PDF 原文件
+│   ├── 2/                 # 示例数据 2
+│   └── 3/                 # 示例数据 3
 ├── src/
 │   ├── components/        # 组件目录
 │   │   └── pdf-viewer/    # PDF 查看器组件
 │   │       ├── composables/     # 组合式函数
 │   │       │   ├── index.ts     # 导出文件
-│   │       │   └── usePdfViewer.ts # PDF 查看器逻辑
+│   │       │   └── usePdfViewer.ts # PDF 查看器核心逻辑
 │   │       ├── types/           # 类型定义
 │   │       │   └── index.ts     # 类型导出
 │   │       ├── utils/           # 工具函数
@@ -165,8 +197,7 @@ kivii-vue3-template/
 │   │       │   ├── markdownParser.ts # Markdown 解析工具
 │   │       │   └── pdfCoordinates.ts # PDF 坐标转换工具
 │   │       ├── index.ts         # 组件导出
-│   │       ├── PdfViewer.vue    # 主组件
-│   │       └── README.md         # 组件文档
+│   │       └── PdfViewer.vue    # 主组件
 │   ├── composables/       # 全局组合式函数
 │   ├── router/            # 路由配置
 │   │   ├── auto/          # 自动生成的路由
@@ -184,7 +215,7 @@ kivii-vue3-template/
 │   │   └── 404.vue        # 404 页面
 │   ├── App.vue            # 根组件
 │   └── main.ts            # 应用入口
-├── typed-router.d.ts      # 路由类型定义
+├── typed-router.d.ts      # 路由类型定义（自动生成）
 ├── index.html             # HTML 入口文件
 ├── package.json           # 项目配置
 ├── package.cjs            # CommonJS 包配置
