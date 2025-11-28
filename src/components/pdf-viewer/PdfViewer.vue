@@ -119,7 +119,7 @@
         <!-- PDF 内容区域 -->
         <div
           ref="pdfContainer"
-          class="flex-1 overflow-auto relative bg-gray-100"
+          class="flex-1 overflow-auto relative bg-gray-100 flex justify-center p-6"
           @scroll="handlePdfScroll"
         >
           <div
@@ -152,55 +152,70 @@
       </div>
 
       <!-- 右侧 Markdown 预览 -->
-      <div
-        ref="mdContainer"
-        class="col-span-1 overflow-auto p-8 bg-white"
-        @scroll="handleMdScroll"
-      >
-        <template
-          v-for="(para, idx) in mdParagraphs"
-          :key="idx"
+      <div class="col-span-1 flex flex-col overflow-hidden">
+        <!-- Markdown 工具栏 -->
+        <div
+          class="flex px-5 items-center flex-none overflow-x-hidden h-11 border-b border-gray-200 justify-center relative bg-white"
         >
-          <!-- 页码分隔符 -->
+          <!-- 左侧标签 -->
           <div
-            v-if="para.isPageBreak"
-            class="relative mt-1 mb-1 text-sm"
+            class="ml-2 flex h-6 justify-center items-center gap-1.5 rounded-lg whitespace-nowrap mr-auto"
           >
-            <div class="absolute inset-0 flex items-center">
-              <div class="w-full border-t border-neutral-200"></div>
-            </div>
-            <div class="relative flex justify-center">
-              <span class="px-4 bg-white text-black/[0.35]">第 {{ para.pageNum }} 页</span>
-            </div>
+            <span class="text-sm text-gray-700">Markdown</span>
           </div>
+        </div>
 
-          <!-- 普通段落 -->
-          <div
-            v-else
-            :ref="el => setMdParagraphRef(el, para.uniqueId)"
-            class="cursor-pointer transition-all duration-200 border"
-            :class="[
-              highlightedMdIndex === para.uniqueId ||
-              hoveredMdIndex === para.uniqueId ||
-              hoveredPdfIndex === para.uniqueId
-                ? 'border-blue-400 bg-blue-500 bg-opacity-10'
-                : 'border-transparent',
-              para.type === 'title'
-                ? 'text-2xl font-bold p-4'
-                : para.type === 'header'
-                ? 'text-xs text-gray-500 p-2'
-                : para.type === 'footer'
-                ? 'text-xs text-gray-500 p-2'
-                : para.type === 'list'
-                ? 'p-2 pl-4'
-                : 'p-2',
-            ]"
-            @click="handleMdParagraphClick(para.uniqueId)"
-            @mouseenter="() => (hoveredMdIndex = para.uniqueId)"
-            @mouseleave="() => (hoveredMdIndex = null)"
-            v-html="renderMarkdown(para.content)"
-          ></div>
-        </template>
+        <!-- Markdown 内容区域 -->
+        <div
+          ref="mdContainer"
+          class="flex-1 overflow-auto p-8 bg-white"
+          @scroll="handleMdScroll"
+        >
+          <template
+            v-for="(para, idx) in mdParagraphs"
+            :key="idx"
+          >
+            <!-- 页码分隔符 -->
+            <div
+              v-if="para.isPageBreak"
+              class="relative mt-1 mb-1 text-sm"
+            >
+              <div class="absolute inset-0 flex items-center">
+                <div class="w-full border-t border-neutral-200"></div>
+              </div>
+              <div class="relative flex justify-center">
+                <span class="px-4 bg-white text-black/[0.35]">第 {{ para.pageNum }} 页</span>
+              </div>
+            </div>
+
+            <!-- 普通段落 -->
+            <div
+              v-else
+              :ref="el => setMdParagraphRef(el, para.uniqueId)"
+              class="cursor-pointer transition-all duration-200 border"
+              :class="[
+                highlightedMdIndex === para.uniqueId ||
+                hoveredMdIndex === para.uniqueId ||
+                hoveredPdfIndex === para.uniqueId
+                  ? 'border-blue-400 bg-blue-500 bg-opacity-10'
+                  : 'border-transparent',
+                para.type === 'title'
+                  ? 'text-2xl font-bold p-4'
+                  : para.type === 'header'
+                  ? 'text-xs text-gray-500 p-2'
+                  : para.type === 'footer'
+                  ? 'text-xs text-gray-500 p-2'
+                  : para.type === 'list'
+                  ? 'p-2 pl-4'
+                  : 'p-2',
+              ]"
+              @click="handleMdParagraphClick(para.uniqueId)"
+              @mouseenter="() => (hoveredMdIndex = para.uniqueId)"
+              @mouseleave="() => (hoveredMdIndex = null)"
+              v-html="renderMarkdown(para.content)"
+            ></div>
+          </template>
+        </div>
       </div>
     </div>
   </div>
