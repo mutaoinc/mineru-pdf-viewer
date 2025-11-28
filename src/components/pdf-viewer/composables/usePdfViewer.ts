@@ -33,12 +33,20 @@ export function usePdfViewer(
   const scale = ref(props.scale);
   const pdfPages = ref<Array<{ pageIdx: number; pageSize: [number, number]; paraBlocks: ParaBlock[] }>>([]);
   const renderedPageHeights = ref<number[]>([]); // 存储实际渲染的每页高度
+  
+  // 工具栏相关状态
+  const currentPage = ref(1);
+  const totalPages = ref(0);
+  const currentPdfUrl = ref<string>(''); // 保存当前 PDF URL，用于重新渲染
 
   // 高亮状态
   const highlightedPdfIndex = ref<number | null>(null);
   const highlightedMdIndex = ref<number | null>(null);
   const hoveredPdfIndex = ref<number | null>(null);
   const hoveredMdIndex = ref<number | null>(null);
+  
+  // 边框显示状态
+  const showBlockBorders = ref(true);
 
   // 滚动同步控制
   let isScrollingPdf = false;
@@ -215,11 +223,15 @@ export function usePdfViewer(
     }
 
     try {
+      // 保存 PDF URL，用于重新渲染
+      currentPdfUrl.value = pdfUrl;
+      
       const loadingTask = pdfjsLib.getDocument(pdfUrl);
       const pdf = await loadingTask.promise;
       
       // 获取总页数
       const numPages = pdf.numPages;
+      totalPages.value = numPages;
       
       // 先获取所有页面的viewport以计算总高度
       const viewports = [];
@@ -412,6 +424,9 @@ export function usePdfViewer(
   const handlePdfScroll = () => {
     if (isScrollingMd) return;
 
+    // 更新当前页码
+    updateCurrentPageFromScroll();
+
     if (scrollTimeout) clearTimeout(scrollTimeout);
     scrollTimeout = window.setTimeout(() => {
       syncMdScrollFromPdf();
@@ -464,6 +479,82 @@ export function usePdfViewer(
     }, 100);
   };
 
+  // 页码跳转
+  const goToPage = async (page: number) => {
+    if (page < 1 || page > totalPages.value) return;
+    currentPage.value = page;
+    
+    // 滚动到指定页面
+    if (pdfContainer.value) {
+      let cumulativeHeight = 0;
+      for (let i = 0; i < page - 1; i++) {
+        cumulativeHeight += renderedPageHeights.value[i] || 0;
+      }
+      pdfContainer.value.scrollTo({ top: cumulativeHeight, behavior: 'smooth' });
+    }
+  };
+
+  // 上一页
+  const prevPage = () => {
+    if (currentPage.value > 1) {
+      goToPage(currentPage.value - 1);
+    }
+  };
+
+  // 下一页
+  const nextPage = () => {
+    if (currentPage.value < totalPages.value) {
+      goToPage(currentPage.value + 1);
+    }
+  };
+
+  // 缩放控制
+  const zoomIn = async () => {
+    scale.value = Math.min(scale.value + 0.1, 3.0);
+    if (currentPdfUrl.value) {
+      renderedPageHeights.value = []; // 清空高度数组
+      await renderPdf(currentPdfUrl.value);
+      // 重新渲染后，需要更新所有块的位置
+      await nextTick();
+    }
+  };
+
+  const zoomOut = async () => {
+    scale.value = Math.max(scale.value - 0.1, 0.5);
+    if (currentPdfUrl.value) {
+      renderedPageHeights.value = []; // 清空高度数组
+      await renderPdf(currentPdfUrl.value);
+      // 重新渲染后，需要更新所有块的位置
+      await nextTick();
+    }
+  };
+
+  // 根据滚动位置更新当前页码
+  const updateCurrentPageFromScroll = () => {
+    if (!pdfContainer.value) return;
+    
+    const scrollTop = pdfContainer.value.scrollTop;
+    let cumulativeHeight = 0;
+    let page = 1;
+    
+    for (let i = 0; i < renderedPageHeights.value.length; i++) {
+      cumulativeHeight += renderedPageHeights.value[i];
+      if (scrollTop < cumulativeHeight) {
+        page = i + 1;
+        break;
+      }
+    }
+    
+    if (page <= totalPages.value) {
+      currentPage.value = page;
+    }
+  };
+
+  // 切换边框显示
+  const toggleBlockBorders = () => {
+    showBlockBorders.value = !showBlockBorders.value;
+  };
+
   return {
     // 状态
     loading,
@@ -477,6 +568,10 @@ export function usePdfViewer(
     highlightedMdIndex,
     hoveredPdfIndex,
     hoveredMdIndex,
+    currentPage,
+    totalPages,
+    scale,
+    showBlockBorders,
     // 方法
     loadData,
     setMdParagraphRef,
@@ -486,6 +581,13 @@ export function usePdfViewer(
     handleMdParagraphClick,
     handlePdfScroll,
     handleMdScroll,
+    goToPage,
+    prevPage,
+    nextPage,
+    zoomIn,
+    zoomOut,
+    updateCurrentPageFromScroll,
+    toggleBlockBorders,
   };
 }
 

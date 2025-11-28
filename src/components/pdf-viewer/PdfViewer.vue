@@ -22,32 +22,129 @@
       class="grid grid-cols-2 h-full overflow-hidden"
     >
       <!-- 左侧 PDF 预览 -->
-      <div
-        ref="pdfContainer"
-        class="col-span-1 overflow-auto relative bg-gray-100"
-        @scroll="handlePdfScroll"
-      >
-        <div class="relative inline-block">
-          <canvas
-            ref="pdfCanvas"
-            class="block"
-          ></canvas>
-          <!-- PDF 高亮层 -->
+      <div class="col-span-1 flex flex-col overflow-hidden">
+        <!-- PDF 工具栏 -->
+        <div
+          class="flex px-5 items-center flex-none overflow-x-hidden h-11 border-b border-gray-200 justify-center relative bg-white"
+        >
+          <!-- 左侧标签 -->
           <div
-            v-for="(block, idx) in paraBlocks"
-            :key="idx"
-            :style="getBlockStyle(block)"
-            class="absolute cursor-pointer transition-all duration-200 border border-blue-400"
-            :class="{
-              'bg-blue-500 bg-opacity-20':
-                highlightedPdfIndex === block.uniqueId ||
-                hoveredPdfIndex === block.uniqueId ||
-                hoveredMdIndex === block.uniqueId,
-            }"
-            @click="handlePdfBlockClick(block.uniqueId)"
-            @mouseenter="() => (hoveredPdfIndex = block.uniqueId)"
-            @mouseleave="() => (hoveredPdfIndex = null)"
-          ></div>
+            class="ml-2 flex h-6 justify-center items-center gap-1.5 rounded-lg whitespace-nowrap mr-auto"
+          >
+            <span class="text-sm text-gray-700">原文件</span>
+          </div>
+
+          <!-- 中间控制器 -->
+          <div
+            class="rounded-full overflow-hidden bg-white z-10 transition-opacity duration-100 ease-out-in whitespace-nowrap absolute transform -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2"
+          >
+            <div class="flex items-center gap-0 h-9">
+              <!-- 上一页按钮 -->
+              <button
+                @click="prevPage"
+                :disabled="currentPage <= 1"
+                class="w-6 h-6 text-[12px] flex items-center justify-center text-black rounded hover:bg-blue-100 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <i class="fas fa-chevron-left text-xs"></i>
+              </button>
+
+              <!-- 页码输入 -->
+              <div
+                class="text-black text-sm h-full leading-[100%] flex items-center justify-center text-center"
+              >
+                <input
+                  v-model.number="currentPage"
+                  @keyup.enter="goToPage(currentPage)"
+                  @blur="goToPage(currentPage)"
+                  type="number"
+                  :min="1"
+                  :max="totalPages"
+                  class="w-8 py-1 text-center bg-transparent rounded outline-none hover:bg-blue-50 active:bg-blue-100 focus:bg-blue-50"
+                />
+                <span class="mx-1">/</span>
+                <span class="w-8 text-center">{{ totalPages }}</span>
+              </div>
+
+              <!-- 下一页按钮 -->
+              <button
+                @click="nextPage"
+                :disabled="currentPage >= totalPages"
+                class="w-6 h-6 text-[12px] flex items-center justify-center text-black rounded hover:bg-blue-100 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <i class="fas fa-chevron-right text-xs"></i>
+              </button>
+
+              <!-- 缩放控制 -->
+              <div class="items-center hidden gap-1 lg:flex ml-2">
+                <!-- 缩小按钮 -->
+                <button
+                  @click="zoomOut"
+                  class="flex items-center justify-center w-6 h-6 text-black transition-colors rounded hover:bg-blue-100"
+                >
+                  <i class="fas fa-minus text-xs"></i>
+                </button>
+
+                <!-- 缩放百分比 -->
+                <div class="text-sm text-center text-black min-w-8">
+                  {{ Math.round(scale * 100) }}%
+                </div>
+
+                <!-- 放大按钮 -->
+                <button
+                  @click="zoomIn"
+                  class="flex items-center justify-center w-6 h-6 text-black transition-colors rounded hover:bg-blue-100"
+                >
+                  <i class="fas fa-plus text-xs"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧切换按钮 -->
+          <button
+            @click="toggleBlockBorders"
+            class="py-1 cursor-pointer"
+          >
+            <span
+              class="cursor-pointer h-5 w-5 flex justify-center scale-125 mr-2 text-md text-gray-700 transition-colors"
+            >
+              <i
+                class="text-xs"
+                :class="showBlockBorders ? 'fas fa-eye-slash' : 'fas fa-eye'"
+              ></i>
+            </span>
+          </button>
+        </div>
+
+        <!-- PDF 内容区域 -->
+        <div
+          ref="pdfContainer"
+          class="flex-1 overflow-auto relative bg-gray-100"
+          @scroll="handlePdfScroll"
+        >
+          <div class="relative inline-block">
+            <canvas
+              ref="pdfCanvas"
+              class="block"
+            ></canvas>
+            <!-- PDF 高亮层 -->
+            <div
+              v-for="(block, idx) in paraBlocks"
+              :key="idx"
+              :style="getBlockStyle(block)"
+              class="absolute cursor-pointer transition-all duration-200"
+              :class="{
+                'border border-blue-400': showBlockBorders,
+                'bg-blue-500 bg-opacity-20':
+                  highlightedPdfIndex === block.uniqueId ||
+                  hoveredPdfIndex === block.uniqueId ||
+                  hoveredMdIndex === block.uniqueId,
+              }"
+              @click="handlePdfBlockClick(block.uniqueId)"
+              @mouseenter="() => (hoveredPdfIndex = block.uniqueId)"
+              @mouseleave="() => (hoveredPdfIndex = null)"
+            ></div>
+          </div>
         </div>
       </div>
 
@@ -130,6 +227,10 @@
     highlightedMdIndex,
     hoveredPdfIndex,
     hoveredMdIndex,
+    currentPage,
+    totalPages,
+    scale,
+    showBlockBorders,
     loadData,
     setMdParagraphRef,
     getBlockStyle,
@@ -138,6 +239,12 @@
     handleMdParagraphClick,
     handlePdfScroll,
     handleMdScroll,
+    goToPage,
+    prevPage,
+    nextPage,
+    zoomIn,
+    zoomOut,
+    toggleBlockBorders,
   } = usePdfViewer(props, emit);
 
   // 生命周期
