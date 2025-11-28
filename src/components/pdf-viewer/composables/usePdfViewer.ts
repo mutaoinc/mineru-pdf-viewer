@@ -101,7 +101,7 @@ export function usePdfViewer(
           content: '',
           uniqueId: -1, // 特殊标记
           isPageBreak: true,
-          pageNum: currentPageIdx + 1, // currentPageIdx 从 0 开始，递增后需要 +1 才是实际页码
+          pageNum: currentPageIdx, // currentPageIdx 递增后就是实际页码（从 1 开始）
         });
       }
       
