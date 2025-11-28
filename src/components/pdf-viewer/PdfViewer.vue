@@ -273,6 +273,9 @@
 </script>
 
 <style scoped>
+  /* KaTeX 公式样式 - @import 必须放在最前面 */
+  @import 'katex/dist/katex.min.css';
+
   /* WebKit 浏览器（Chrome、Edge、Safari） */
   .overflow-auto::-webkit-scrollbar {
     width: 8px;
@@ -301,9 +304,6 @@
   }
 
   /* Markdown 渲染样式 */
-
-  /* KaTeX 公式样式 */
-  @import 'katex/dist/katex.min.css';
 
   :deep(.katex-block) {
     margin: 1rem 0;
