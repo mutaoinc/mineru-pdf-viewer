@@ -1,6 +1,6 @@
 <template>
   <PdfViewer
-    api-url="/mock/1/api.json"
+    api-url="/mock/2/api.json"
     :scale="1.5"
   />
 </template>
