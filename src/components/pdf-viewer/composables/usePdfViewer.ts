@@ -320,7 +320,7 @@ export function usePdfViewer(
     
     if (language === 'math') {
       try {
-        return `<div class="katex-block">${katex.renderToString(code, { displayMode: true, throwOnError: false })}</div>`;
+        return `<div class="katex-block">${katex.renderToString(code, { displayMode: true, throwOnError: false, output: 'mathml' })}</div>`;
       } catch (e) {
         return `<pre><code>${code}</code></pre>`;
       }
@@ -342,7 +342,7 @@ export function usePdfViewer(
     // 处理块级公式 $$...$$
     processed = processed.replace(/\$\$([^\$]+)\$\$/g, (match, formula) => {
       try {
-        return katex.renderToString(formula.trim(), { displayMode: true, throwOnError: false });
+        return katex.renderToString(formula.trim(), { displayMode: true, throwOnError: false, output: 'mathml' });
       } catch (e) {
         return match;
       }
@@ -351,7 +351,7 @@ export function usePdfViewer(
     // 处理行内公式 $...$
     processed = processed.replace(/\$([^\$\n]+)\$/g, (match, formula) => {
       try {
-        return katex.renderToString(formula.trim(), { displayMode: false, throwOnError: false });
+        return katex.renderToString(formula.trim(), { displayMode: false, throwOnError: false, output: 'mathml' });
       } catch (e) {
         return match;
       }
