@@ -180,7 +180,6 @@
     border-collapse: collapse;
     margin: 1rem 0;
     font-size: 0.875rem;
-    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
   }
 
   :deep(table thead) {
@@ -188,7 +187,7 @@
   }
 
   :deep(table th) {
-    padding: 0.75rem;
+    padding: 0.5rem;
     text-align: left;
     font-weight: 600;
     color: #374151;
@@ -196,13 +195,9 @@
   }
 
   :deep(table td) {
-    padding: 0.75rem;
+    padding: 0.5rem;
     border: 1px solid #e5e7eb;
     color: #1f2937;
-  }
-
-  :deep(table tbody tr:nth-child(even)) {
-    background-color: #f9fafb;
   }
 
   :deep(table tbody tr:hover) {
@@ -211,9 +206,11 @@
 
   :deep(img) {
     max-width: 100%;
+    max-height: 300px;
     height: auto;
     border-radius: 0.5rem;
     margin: 1rem 0;
     box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+    object-fit: contain;
   }
 </style>
