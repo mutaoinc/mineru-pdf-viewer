@@ -4,14 +4,14 @@ import { ref, computed, nextTick, watch, type Ref } from 'vue';
 import * as pdfjsLib from 'pdfjs-dist';
 import { marked } from 'marked';
 import katex from 'katex';
-import type { ApiResponse, LayoutData, ParaBlock, PdfViewerProps, PdfViewerEmits } from '../types';
+import type { ApiResponse, LayoutData, ParaBlock, PdfViewerProps, PdfViewerEmitFn } from '../types';
 import { parseMarkdownParagraphs } from '../utils/markdownParser';
 import { pdfToCanvasCoords } from '../utils/pdfCoordinates';
 
 // 配置 PDF.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
-export function usePdfViewer(props: PdfViewerProps, emit: any) {
+export function usePdfViewer(props: PdfViewerProps, emit: PdfViewerEmitFn) {
   // 响应式状态
   const loading = ref(true);
   const pdfLoading = ref(true); // PDF 预览区域的 loading 状态，延迟 500ms 消失
@@ -59,6 +59,12 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
 
   // 页眉页脚显示状态
   const showHeaderFooter = ref(true);
+
+  // 原始 Markdown 文本
+  const originalMarkdown = ref<string>('');
+
+  // 编辑状态
+  const editingParagraphId = ref<number | null>(null);
 
   // 滚动同步控制
   let isScrollingPdf = false;
@@ -201,6 +207,7 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
         throw new Error(`Markdown 加载失败: ${mdResponse.status}`);
       }
       const mdText = await mdResponse.text();
+      originalMarkdown.value = mdText;
 
       // 解析数据 - 支持多页和嵌套块
       // 重置全局唯一 ID 计数器
@@ -754,6 +761,66 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
     showHeaderFooter.value = !showHeaderFooter.value;
   };
 
+  // 导出 Markdown
+  // 更新段落内容
+  const updateParagraphContent = (uniqueId: number, newContent: string) => {
+    const para = mdParagraphs.value.find(p => p.uniqueId === uniqueId);
+    if (para) {
+      // 过滤掉空换行：将连续的换行符（\n\n 或更多）替换为单个换行符
+      const filteredContent = newContent.replace(/\n{2,}/g, '\n');
+      para.content = filteredContent;
+    }
+  };
+
+  // 开始编辑段落
+  const startEditing = (uniqueId: number) => {
+    editingParagraphId.value = uniqueId;
+  };
+
+  // 结束编辑段落
+  const stopEditing = () => {
+    const currentEditingId = editingParagraphId.value;
+    if (currentEditingId !== null) {
+      // 获取当前编辑的段落内容
+      const para = mdParagraphs.value.find(p => p.uniqueId === currentEditingId);
+      if (para) {
+        // 触发编辑完成的回调事件
+        emit('paragraphEdit', currentEditingId, para.content);
+      }
+    }
+    editingParagraphId.value = null;
+  };
+
+  const exportMarkdown = () => {
+    // 根据 showHeaderFooter 状态决定导出的内容
+    let contentToExport = '';
+    
+    if (showHeaderFooter.value) {
+      // 如果显示页眉页脚，导出所有段落（包括页眉页脚）
+      contentToExport = mdParagraphs.value
+        .filter(para => !para.isPageBreak) // 过滤掉页码分隔符
+        .map(para => para.content)
+        .join('\n\n');
+    } else {
+      // 如果不显示页眉页脚，只导出主要内容
+      contentToExport = mdParagraphs.value
+        .filter(para => !para.isPageBreak && para.type !== 'header' && para.type !== 'footer')
+        .map(para => para.content)
+        .join('\n\n');
+    }
+
+    // 创建 Blob 并下载
+    const blob = new Blob([contentToExport], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `export-${new Date().getTime()}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   // 监听 loading 状态，延迟 500ms 后取消 PDF loading
   let pdfLoadingTimeout: number | null = null;
   watch(loading, newValue => {
@@ -789,6 +856,7 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
     displayScale,
     showBlockBorders,
     showHeaderFooter,
+    editingParagraphId,
     // 方法
     loadData,
     setMdParagraphRef,
@@ -806,5 +874,9 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
     updateCurrentPageFromScroll,
     toggleBlockBorders,
     toggleHeaderFooter,
+    updateParagraphContent,
+    startEditing,
+    stopEditing,
+    exportMarkdown,
   };
 }

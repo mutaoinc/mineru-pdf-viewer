@@ -59,6 +59,7 @@ pnpm dev
     @error="handleError"
     @block-click="handleBlockClick"
     @paragraph-click="handleParagraphClick"
+    @paragraph-edit="handleParagraphEdit"
   />
 </template>
 
@@ -81,6 +82,10 @@ pnpm dev
   const handleParagraphClick = (index: number) => {
     console.log('点击了 Markdown 段落:', index);
   };
+
+  const handleParagraphEdit = (uniqueId: number, content: string) => {
+    console.log('段落编辑完成:', uniqueId, content);
+  };
 </script>
 ```
 
@@ -97,6 +102,7 @@ pnpm dev
 - `@error`: 加载出错时触发，参数为 `Error`
 - `@block-click`: 点击 PDF 文本块时触发，参数为 `index: number`
 - `@paragraph-click`: 点击 Markdown 段落时触发，参数为 `index: number`
+- `@paragraph-edit`: 编辑 Markdown 段落完成时触发（失去焦点、按 Esc 或 Ctrl+Enter），参数为 `uniqueId: number, content: string`
 
 ## 🔍 技术实现
 

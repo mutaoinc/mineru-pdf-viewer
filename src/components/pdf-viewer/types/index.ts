@@ -54,5 +54,10 @@ export interface PdfViewerEmits {
   error: [error: Error];
   blockClick: [index: number];
   paragraphClick: [index: number];
+  paragraphEdit: [uniqueId: number, content: string];
 }
+
+// Emit 函数类型辅助
+export type EmitFn<T> = <K extends keyof T>(event: K, ...args: T[K]) => void;
+export type PdfViewerEmitFn = EmitFn<PdfViewerEmits>;
 

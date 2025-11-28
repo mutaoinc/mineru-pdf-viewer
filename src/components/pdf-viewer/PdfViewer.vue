@@ -177,22 +177,38 @@
             <span class="text-sm text-gray-700">Markdown</span>
           </div>
 
-          <!-- 右侧切换按钮 -->
-          <button
-            @click="toggleHeaderFooter"
-            class="py-1 cursor-pointer"
-            :title="showHeaderFooter ? '隐藏页眉页脚' : '显示页眉页脚'"
-          >
-            <span
-              class="cursor-pointer h-5 w-5 flex justify-center scale-125 mr-2 text-md transition-colors"
-              :class="showHeaderFooter ? 'text-gray-700' : 'text-gray-400'"
+          <!-- 右侧按钮组 -->
+          <div class="flex items-center gap-2">
+            <!-- 导出按钮 -->
+            <button
+              @click="exportMarkdown"
+              class="py-1 cursor-pointer"
+              title="导出 Markdown"
             >
-              <i
-                class="text-xs fas fa-heading"
-                :class="showHeaderFooter ? '' : 'opacity-50'"
-              ></i>
-            </span>
-          </button>
+              <span
+                class="cursor-pointer h-5 w-5 flex justify-center scale-125 mr-2 text-md text-gray-700 transition-colors hover:text-blue-600"
+              >
+                <i class="text-xs fas fa-download"></i>
+              </span>
+            </button>
+
+            <!-- 切换页眉页脚按钮 -->
+            <button
+              @click="toggleHeaderFooter"
+              class="py-1 cursor-pointer"
+              :title="showHeaderFooter ? '隐藏页眉页脚' : '显示页眉页脚'"
+            >
+              <span
+                class="cursor-pointer h-5 w-5 flex justify-center scale-125 mr-2 text-md transition-colors"
+                :class="showHeaderFooter ? 'text-gray-700' : 'text-gray-400'"
+              >
+                <i
+                  class="text-xs fas fa-heading"
+                  :class="showHeaderFooter ? '' : 'opacity-50'"
+                ></i>
+              </span>
+            </button>
+          </div>
         </div>
 
         <!-- Markdown 内容区域 -->
@@ -222,12 +238,12 @@
             <div
               v-else
               :ref="el => setMdParagraphRef(el, para.uniqueId)"
-              class="cursor-pointer transition-all duration-200 border"
+              class="transition-all duration-200 border"
               :class="[
                 highlightedMdIndex === para.uniqueId ||
                 hoveredMdIndex === para.uniqueId ||
                 hoveredPdfIndex === para.uniqueId
-                  ? 'border-blue-400 bg-blue-500 bg-opacity-10'
+                  ? 'border-blue-400 bg-blue-100'
                   : 'border-transparent',
                 para.type === 'title'
                   ? 'text-2xl font-bold p-4'
@@ -238,12 +254,38 @@
                   : para.type === 'list'
                   ? 'p-2 pl-4'
                   : 'p-2',
+                editingParagraphId === para.uniqueId ? '' : 'cursor-pointer',
               ]"
-              @click="handleMdParagraphClick(para.uniqueId)"
-              @mouseenter="() => (hoveredMdIndex = para.uniqueId)"
+              @click="editingParagraphId !== para.uniqueId && handleMdParagraphClick(para.uniqueId)"
+              @mouseenter="editingParagraphId !== para.uniqueId && (hoveredMdIndex = para.uniqueId)"
               @mouseleave="() => (hoveredMdIndex = null)"
-              v-html="renderMarkdown(para.content)"
-            ></div>
+              @dblclick="startEditing(para.uniqueId)"
+            >
+              <!-- 编辑模式 -->
+              <textarea
+                v-if="editingParagraphId === para.uniqueId"
+                :value="para.content"
+                @input="e => handleTextareaInput(e, para.uniqueId)"
+                @keydown="handleTextareaKeydown"
+                @blur="stopEditing"
+                @click.stop
+                @mousedown.stop
+                class="w-full min-h-[100px] p-2 outline-none resize-y bg-blue-100"
+                :class="[
+                  para.type === 'title'
+                    ? 'text-2xl font-bold'
+                    : para.type === 'header' || para.type === 'footer'
+                    ? 'text-xs'
+                    : '',
+                ]"
+                autofocus
+              ></textarea>
+              <!-- 显示模式 -->
+              <div
+                v-else
+                v-html="renderMarkdown(para.content)"
+              ></div>
+            </div>
           </template>
         </div>
       </div>
@@ -282,6 +324,7 @@
     displayScale,
     showBlockBorders,
     showHeaderFooter,
+    editingParagraphId,
     loadData,
     setMdParagraphRef,
     getBlockStyle,
@@ -297,7 +340,60 @@
     zoomOut,
     toggleBlockBorders,
     toggleHeaderFooter,
+    updateParagraphContent,
+    startEditing,
+    stopEditing,
+    exportMarkdown,
   } = usePdfViewer(props, emit);
+
+  // 处理 textarea 输入，禁止空换行
+  const handleTextareaInput = (e: Event, uniqueId: number) => {
+    const target = e.target as HTMLTextAreaElement;
+    const value = target.value;
+    // 过滤掉连续的空换行（\n\n 或更多）
+    const filteredValue = value.replace(/\n{2,}/g, '\n');
+    if (filteredValue !== value) {
+      // 如果内容被过滤，需要更新 textarea 的值
+      target.value = filteredValue;
+      // 更新段落内容
+      updateParagraphContent(uniqueId, filteredValue);
+    } else {
+      // 正常更新
+      updateParagraphContent(uniqueId, value);
+    }
+  };
+
+  // 处理按键事件
+  const handleTextareaKeydown = (e: KeyboardEvent) => {
+    // 处理 Esc 键退出编辑
+    if (e.key === 'Escape') {
+      stopEditing();
+      return;
+    }
+
+    // 处理 Ctrl+Enter 退出编辑
+    if (e.key === 'Enter' && e.ctrlKey) {
+      stopEditing();
+      return;
+    }
+
+    // 处理 Enter 键，如果当前行为空则阻止
+    if (e.key === 'Enter') {
+      const target = e.target as HTMLTextAreaElement;
+      const cursorPos = target.selectionStart;
+      const value = target.value;
+
+      // 检查当前行是否为空（从上一个换行符到光标位置之间没有非空白字符）
+      const textBeforeCursor = value.substring(0, cursorPos);
+      const lastNewlineIndex = textBeforeCursor.lastIndexOf('\n');
+      const currentLine = textBeforeCursor.substring(lastNewlineIndex + 1);
+
+      // 如果当前行是空的（只有空白字符），阻止输入换行
+      if (currentLine.trim() === '') {
+        e.preventDefault();
+      }
+    }
+  };
 
   // 生命周期
   onMounted(() => {
