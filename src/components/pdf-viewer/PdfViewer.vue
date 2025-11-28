@@ -122,6 +122,19 @@
           class="flex-1 overflow-auto relative bg-gray-100 flex justify-center p-6"
           @scroll="handlePdfScroll"
         >
+          <!-- PDF Loading 层 -->
+          <div
+            v-if="pdfLoading"
+            class="absolute inset-0 z-50 flex items-center justify-center bg-white bg-opacity-90 backdrop-blur-sm transition-opacity duration-300"
+          >
+            <div class="flex flex-col items-center gap-3">
+              <div
+                class="w-8 h-8 border-2 border-gray-500 border-t-transparent rounded-full animate-spin"
+              ></div>
+              <div class="text-sm text-gray-600">加载中...</div>
+            </div>
+          </div>
+
           <div
             class="relative inline-block origin-top-left"
             :style="{ transform: `scale(${displayScale})` }"
@@ -235,6 +248,7 @@
   // 使用组合式函数
   const {
     loading,
+    pdfLoading,
     error,
     pdfCanvas,
     pdfContainer,

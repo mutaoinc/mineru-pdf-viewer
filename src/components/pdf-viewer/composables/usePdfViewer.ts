@@ -1,6 +1,6 @@
 // PDF 查看器组合式函数
 
-import { ref, computed, nextTick, type Ref } from 'vue';
+import { ref, computed, nextTick, watch, type Ref } from 'vue';
 import * as pdfjsLib from 'pdfjs-dist';
 import { marked } from 'marked';
 import katex from 'katex';
@@ -11,12 +11,10 @@ import { pdfToCanvasCoords } from '../utils/pdfCoordinates';
 // 配置 PDF.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
-export function usePdfViewer(
-  props: PdfViewerProps,
-  emit: any
-) {
+export function usePdfViewer(props: PdfViewerProps, emit: any) {
   // 响应式状态
   const loading = ref(true);
+  const pdfLoading = ref(true); // PDF 预览区域的 loading 状态，延迟 500ms 消失
   const error = ref<string | null>(null);
   const pdfCanvas = ref<HTMLCanvasElement | null>(null);
   const pdfContainer = ref<HTMLDivElement | null>(null);
@@ -28,13 +26,23 @@ export function usePdfViewer(
 
   // 数据
   const paraBlocks = ref<ExtendedBlock[]>([]);
-  const mdParagraphs = ref<Array<{ content: string; uniqueId: number; isPageBreak?: boolean; pageNum?: number; type?: string }>>([]);
+  const mdParagraphs = ref<
+    Array<{
+      content: string;
+      uniqueId: number;
+      isPageBreak?: boolean;
+      pageNum?: number;
+      type?: string;
+    }>
+  >([]);
   const pageHeight = ref(0);
   const renderScale = ref(props.scale); // 用于实际渲染 PDF 的 scale（固定）
   const displayScale = ref(1.0); // 用于 CSS transform 的 scale（可变，用于缩放显示）
-  const pdfPages = ref<Array<{ pageIdx: number; pageSize: [number, number]; paraBlocks: ParaBlock[] }>>([]);
+  const pdfPages = ref<
+    Array<{ pageIdx: number; pageSize: [number, number]; paraBlocks: ParaBlock[] }>
+  >([]);
   const renderedPageHeights = ref<number[]>([]); // 存储实际渲染的每页高度
-  
+
   // 工具栏相关状态
   const currentPage = ref(1);
   const totalPages = ref(0);
@@ -45,7 +53,7 @@ export function usePdfViewer(
   const highlightedMdIndex = ref<number | null>(null);
   const hoveredPdfIndex = ref<number | null>(null);
   const hoveredMdIndex = ref<number | null>(null);
-  
+
   // 边框显示状态
   const showBlockBorders = ref(true);
 
@@ -58,7 +66,7 @@ export function usePdfViewer(
   let globalUniqueId = 0;
   const flattenBlocks = (blocks: ParaBlock[], pageIdx: number): ExtendedBlock[] => {
     const result: ExtendedBlock[] = [];
-    
+
     for (const block of blocks) {
       // 如果块有 blocks 属性（如 list、image 类型），展开子块
       if ('blocks' in block && Array.isArray(block.blocks)) {
@@ -69,7 +77,7 @@ export function usePdfViewer(
         result.push({ ...block, uniqueId: globalUniqueId++, pageIdx });
       }
     }
-    
+
     return result;
   };
 
@@ -77,19 +85,31 @@ export function usePdfViewer(
   const insertPageBreaks = (
     paragraphs: Array<{ content: string; uniqueId: number; type?: string }>,
     allBlocks: ExtendedBlock[]
-  ): Array<{ content: string; uniqueId: number; isPageBreak?: boolean; pageNum?: number; type?: string }> => {
-    const result: Array<{ content: string; uniqueId: number; isPageBreak?: boolean; pageNum?: number; type?: string }> = [];
-    
+  ): Array<{
+    content: string;
+    uniqueId: number;
+    isPageBreak?: boolean;
+    pageNum?: number;
+    type?: string;
+  }> => {
+    const result: Array<{
+      content: string;
+      uniqueId: number;
+      isPageBreak?: boolean;
+      pageNum?: number;
+      type?: string;
+    }> = [];
+
     // 根据块的 pageIdx 计算每页的最后一个 uniqueId
     const pageEndUniqueIds: Map<number, number> = new Map();
-    
+
     for (const block of allBlocks) {
       const currentMax = pageEndUniqueIds.get(block.pageIdx) || -1;
       if (block.uniqueId > currentMax) {
         pageEndUniqueIds.set(block.pageIdx, block.uniqueId);
       }
     }
-    
+
     // 转换为数组（按页面顺序）
     const sortedPageEndIds: number[] = [];
     for (let i = 0; i < pdfPages.value.length; i++) {
@@ -98,14 +118,17 @@ export function usePdfViewer(
         sortedPageEndIds.push(endId);
       }
     }
-    
+
     let currentPageIdx = 0;
-    
+
     for (let i = 0; i < paragraphs.length; i++) {
       const para = paragraphs[i];
-      
+
       // 检查是否需要在此段落前插入页码分隔符
-      if (currentPageIdx < sortedPageEndIds.length - 1 && para.uniqueId > sortedPageEndIds[currentPageIdx]) {
+      if (
+        currentPageIdx < sortedPageEndIds.length - 1 &&
+        para.uniqueId > sortedPageEndIds[currentPageIdx]
+      ) {
         currentPageIdx++;
         // 插入页码分隔符（从第2页开始显示）
         result.push({
@@ -115,10 +138,10 @@ export function usePdfViewer(
           pageNum: currentPageIdx, // currentPageIdx 递增后就是实际页码（从 1 开始）
         });
       }
-      
+
       result.push(para);
     }
-    
+
     return result;
   };
 
@@ -164,37 +187,37 @@ export function usePdfViewer(
       // 解析数据 - 支持多页和嵌套块
       // 重置全局唯一 ID 计数器
       globalUniqueId = 0;
-      
+
       // 先保存页面信息（在展开块之前）
       pdfPages.value = layoutData.pdf_info.map(page => ({
         pageIdx: page.page_idx,
         pageSize: page.page_size,
         paraBlocks: page.para_blocks,
       }));
-      
+
       // 合并所有页面的 paraBlocks 并展开嵌套块（按页面顺序）
-      paraBlocks.value = layoutData.pdf_info.flatMap(page => 
+      paraBlocks.value = layoutData.pdf_info.flatMap(page =>
         flattenBlocks(page.para_blocks, page.page_idx)
       );
-      
+
       // 使用第一页的高度作为参考（假设所有页面高度相同）
       pageHeight.value = layoutData.pdf_info[0].page_size[1];
-      
+
       // 解析 Markdown，使用唯一 ID
       const baseParagraphs = parseMarkdownParagraphs(mdText);
-      
+
       // 将 Markdown 段落映射到对应的唯一 ID 和 type
       const mappedParagraphs = baseParagraphs.map((para, idx) => {
         if (idx < paraBlocks.value.length) {
-          return { 
-            ...para, 
+          return {
+            ...para,
             uniqueId: paraBlocks.value[idx].uniqueId,
-            type: paraBlocks.value[idx].type 
+            type: paraBlocks.value[idx].type,
           };
         }
         return { ...para, uniqueId: -1 };
       });
-      
+
       // 插入页码分隔符
       mdParagraphs.value = insertPageBreaks(mappedParagraphs, paraBlocks.value);
 
@@ -226,14 +249,14 @@ export function usePdfViewer(
     try {
       // 保存 PDF URL，用于重新渲染
       currentPdfUrl.value = pdfUrl;
-      
+
       const loadingTask = pdfjsLib.getDocument(pdfUrl);
       const pdf = await loadingTask.promise;
-      
+
       // 获取总页数
       const numPages = pdf.numPages;
       totalPages.value = numPages;
-      
+
       // 先获取所有页面的viewport以计算总高度
       const viewports = [];
       let totalHeight = 0;
@@ -244,36 +267,36 @@ export function usePdfViewer(
         renderedPageHeights.value.push(viewport.height); // 保存实际渲染高度
         totalHeight += viewport.height;
       }
-      
+
       const canvas = pdfCanvas.value;
       const context = canvas.getContext('2d')!;
-      
+
       // 设置 canvas 尺寸为所有页面的实际总高度
       canvas.width = viewports[0].width;
       canvas.height = totalHeight;
-      
+
       // 渲染所有页面
       let yOffset = 0;
       for (let pageNum = 1; pageNum <= numPages; pageNum++) {
         const page = await pdf.getPage(pageNum);
         const viewport = viewports[pageNum - 1];
-        
+
         // 创建临时 canvas 用于渲染单页
         const tempCanvas = document.createElement('canvas');
         tempCanvas.width = viewport.width;
         tempCanvas.height = viewport.height;
         const tempContext = tempCanvas.getContext('2d')!;
-        
+
         // 渲染页面到临时 canvas
         await page.render({
           canvasContext: tempContext,
           viewport: viewport,
           canvas: tempCanvas,
         }).promise;
-        
+
         // 将临时 canvas 绘制到主 canvas 的正确位置
         context.drawImage(tempCanvas, 0, yOffset);
-        
+
         // 累加当前页面高度
         yOffset += viewport.height;
       }
@@ -304,13 +327,13 @@ export function usePdfViewer(
   const getBlockStyle = (block: ExtendedBlock) => {
     // 使用块自带的 pageIdx
     const foundPageIdx = block.pageIdx;
-    
+
     // 计算之前所有页面的累积高度（使用实际渲染的高度）
     let cumulativeHeight = 0;
     for (let i = 0; i < foundPageIdx; i++) {
       cumulativeHeight += renderedPageHeights.value[i] || 0;
     }
-    
+
     // 计算坐标，加上之前页面的累积高度
     const [x0, y0, x1, y1] = pdfToCanvasCoords(block.bbox, pageHeight.value, renderScale.value);
 
@@ -324,16 +347,20 @@ export function usePdfViewer(
 
   // 配置 marked 渲染器以支持 KaTeX
   const renderer = new marked.Renderer();
-  
+
   // 自定义代码块渲染，支持 math 语言标记
   const originalCode = renderer.code.bind(renderer);
-  renderer.code = function(token: any) {
+  renderer.code = function (token: any) {
     const code = token.text;
     const language = token.lang;
-    
+
     if (language === 'math') {
       try {
-        return `<div class="katex-block">${katex.renderToString(code, { displayMode: true, throwOnError: false, output: 'mathml' })}</div>`;
+        return `<div class="katex-block">${katex.renderToString(code, {
+          displayMode: true,
+          throwOnError: false,
+          output: 'mathml',
+        })}</div>`;
       } catch (e) {
         return `<pre><code>${code}</code></pre>`;
       }
@@ -351,25 +378,33 @@ export function usePdfViewer(
   // 渲染 Markdown，支持行内和块级公式
   const renderMarkdown = (content: string): string => {
     let processed = content;
-    
+
     // 处理块级公式 $$...$$
     processed = processed.replace(/\$\$([^\$]+)\$\$/g, (match, formula) => {
       try {
-        return katex.renderToString(formula.trim(), { displayMode: true, throwOnError: false, output: 'mathml' });
+        return katex.renderToString(formula.trim(), {
+          displayMode: true,
+          throwOnError: false,
+          output: 'mathml',
+        });
       } catch (e) {
         return match;
       }
     });
-    
+
     // 处理行内公式 $...$
     processed = processed.replace(/\$([^\$\n]+)\$/g, (match, formula) => {
       try {
-        return katex.renderToString(formula.trim(), { displayMode: false, throwOnError: false, output: 'mathml' });
+        return katex.renderToString(formula.trim(), {
+          displayMode: false,
+          throwOnError: false,
+          output: 'mathml',
+        });
       } catch (e) {
         return match;
       }
     });
-    
+
     return marked.parse(processed) as string;
   };
 
@@ -403,13 +438,13 @@ export function usePdfViewer(
     if (block && pdfContainer.value) {
       // 使用块自带的 pageIdx
       const foundPageIdx = block.pageIdx;
-      
+
       // 计算累积高度（使用实际渲染的高度）
       let cumulativeHeight = 0;
       for (let i = 0; i < foundPageIdx; i++) {
         cumulativeHeight += renderedPageHeights.value[i] || 0;
       }
-      
+
       const [, y0] = pdfToCanvasCoords(block.bbox, pageHeight.value, renderScale.value);
       isScrollingMd = true;
       pdfContainer.value.scrollTo({ top: y0 + cumulativeHeight - 100, behavior: 'smooth' });
@@ -484,7 +519,7 @@ export function usePdfViewer(
   const goToPage = async (page: number) => {
     if (page < 1 || page > totalPages.value) return;
     currentPage.value = page;
-    
+
     // 滚动到指定页面
     if (pdfContainer.value) {
       let cumulativeHeight = 0;
@@ -524,11 +559,11 @@ export function usePdfViewer(
   // 根据滚动位置更新当前页码
   const updateCurrentPageFromScroll = () => {
     if (!pdfContainer.value) return;
-    
+
     const scrollTop = pdfContainer.value.scrollTop;
     let cumulativeHeight = 0;
     let page = 1;
-    
+
     for (let i = 0; i < renderedPageHeights.value.length; i++) {
       cumulativeHeight += renderedPageHeights.value[i];
       if (scrollTop < cumulativeHeight) {
@@ -536,7 +571,7 @@ export function usePdfViewer(
         break;
       }
     }
-    
+
     if (page <= totalPages.value) {
       currentPage.value = page;
     }
@@ -547,9 +582,25 @@ export function usePdfViewer(
     showBlockBorders.value = !showBlockBorders.value;
   };
 
+  // 监听 loading 状态，延迟 500ms 后取消 PDF loading
+  let pdfLoadingTimeout: number | null = null;
+  watch(loading, newValue => {
+    if (pdfLoadingTimeout) {
+      clearTimeout(pdfLoadingTimeout);
+    }
+    if (newValue) {
+      pdfLoading.value = true;
+    } else {
+      pdfLoadingTimeout = window.setTimeout(() => {
+        pdfLoading.value = false;
+      }, 1000);
+    }
+  });
+
   return {
     // 状态
     loading,
+    pdfLoading,
     error,
     pdfCanvas,
     pdfContainer,
@@ -583,4 +634,3 @@ export function usePdfViewer(
     toggleBlockBorders,
   };
 }
-
