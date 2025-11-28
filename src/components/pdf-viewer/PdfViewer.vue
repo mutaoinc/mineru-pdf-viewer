@@ -176,6 +176,23 @@
           >
             <span class="text-sm text-gray-700">Markdown</span>
           </div>
+
+          <!-- 右侧切换按钮 -->
+          <button
+            @click="toggleHeaderFooter"
+            class="py-1 cursor-pointer"
+            :title="showHeaderFooter ? '隐藏页眉页脚' : '显示页眉页脚'"
+          >
+            <span
+              class="cursor-pointer h-5 w-5 flex justify-center scale-125 mr-2 text-md transition-colors"
+              :class="showHeaderFooter ? 'text-gray-700' : 'text-gray-400'"
+            >
+              <i
+                class="text-xs fas fa-heading"
+                :class="showHeaderFooter ? '' : 'opacity-50'"
+              ></i>
+            </span>
+          </button>
         </div>
 
         <!-- Markdown 内容区域 -->
@@ -264,6 +281,7 @@
     scale,
     displayScale,
     showBlockBorders,
+    showHeaderFooter,
     loadData,
     setMdParagraphRef,
     getBlockStyle,
@@ -278,6 +296,7 @@
     zoomIn,
     zoomOut,
     toggleBlockBorders,
+    toggleHeaderFooter,
   } = usePdfViewer(props, emit);
 
   // 生命周期

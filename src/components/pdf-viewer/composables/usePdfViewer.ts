@@ -57,6 +57,9 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
   // 边框显示状态
   const showBlockBorders = ref(true);
 
+  // 页眉页脚显示状态
+  const showHeaderFooter = ref(true);
+
   // 滚动同步控制
   let isScrollingPdf = false;
   let isScrollingMd = false;
@@ -736,6 +739,21 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
     showBlockBorders.value = !showBlockBorders.value;
   };
 
+  // 过滤后的 Markdown 段落（根据 showHeaderFooter 状态）
+  const filteredMdParagraphs = computed(() => {
+    if (showHeaderFooter.value) {
+      return mdParagraphs.value;
+    }
+    return mdParagraphs.value.filter(
+      para => para.type !== 'header' && para.type !== 'footer'
+    );
+  });
+
+  // 切换页眉页脚显示
+  const toggleHeaderFooter = () => {
+    showHeaderFooter.value = !showHeaderFooter.value;
+  };
+
   // 监听 loading 状态，延迟 500ms 后取消 PDF loading
   let pdfLoadingTimeout: number | null = null;
   watch(loading, newValue => {
@@ -760,7 +778,7 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
     pdfContainer,
     mdContainer,
     paraBlocks,
-    mdParagraphs,
+    mdParagraphs: filteredMdParagraphs,
     highlightedPdfIndex,
     highlightedMdIndex,
     hoveredPdfIndex,
@@ -770,6 +788,7 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
     scale,
     displayScale,
     showBlockBorders,
+    showHeaderFooter,
     // 方法
     loadData,
     setMdParagraphRef,
@@ -786,5 +805,6 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
     zoomOut,
     updateCurrentPageFromScroll,
     toggleBlockBorders,
+    toggleHeaderFooter,
   };
 }
