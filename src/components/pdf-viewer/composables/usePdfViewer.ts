@@ -484,17 +484,51 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
     if (!pdfContainer.value || !mdContainer.value) return;
 
     const pdfScrollTop = pdfContainer.value.scrollTop;
-    const pdfScrollHeight = pdfContainer.value.scrollHeight - pdfContainer.value.clientHeight;
-    const scrollRatio = pdfScrollTop / pdfScrollHeight;
+    const pdfViewportHeight = pdfContainer.value.clientHeight;
+    const pdfCenterY = pdfScrollTop + pdfViewportHeight / 2;
 
-    const mdScrollHeight = mdContainer.value.scrollHeight - mdContainer.value.clientHeight;
-    isScrollingPdf = true;
-    mdContainer.value.scrollTop = scrollRatio * mdScrollHeight;
+    // 找到 PDF 中心位置对应的块
+    let targetBlock: ExtendedBlock | null = null;
+    let minDistance = Infinity;
 
-    if (scrollTimeout) clearTimeout(scrollTimeout);
-    scrollTimeout = window.setTimeout(() => {
-      isScrollingPdf = false;
-    }, 100);
+    for (const block of paraBlocks.value) {
+      const style = getBlockStyle(block);
+      const blockTop = parseFloat(style.top);
+      const blockHeight = parseFloat(style.height);
+      const blockCenterY = blockTop + blockHeight / 2;
+
+      // 计算块中心到视口中心的距离
+      const distance = Math.abs(blockCenterY - pdfCenterY);
+      if (distance < minDistance) {
+        minDistance = distance;
+        targetBlock = block;
+      }
+    }
+
+    // 如果找到对应的块，滚动到对应的 Markdown 段落
+    if (targetBlock) {
+      const mdElement = mdParagraphRefs.value.get(targetBlock.uniqueId);
+      if (mdElement && mdContainer.value) {
+        isScrollingPdf = true;
+        const mdViewportHeight = mdContainer.value.clientHeight;
+        const containerRect = mdContainer.value.getBoundingClientRect();
+        const elementRect = mdElement.getBoundingClientRect();
+        // 计算元素相对于容器的滚动位置
+        const elementTopRelative = elementRect.top - containerRect.top + mdContainer.value.scrollTop;
+        // 将元素中心对齐到视口中心
+        const targetScrollTop = elementTopRelative + elementRect.height / 2 - mdViewportHeight / 2;
+
+        mdContainer.value.scrollTo({
+          top: Math.max(0, targetScrollTop),
+          behavior: 'auto',
+        });
+
+        if (scrollTimeout) clearTimeout(scrollTimeout);
+        scrollTimeout = window.setTimeout(() => {
+          isScrollingPdf = false;
+        }, 100);
+      }
+    }
   };
 
   // 从 Markdown 滚动同步到 PDF
@@ -502,17 +536,53 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
     if (!pdfContainer.value || !mdContainer.value) return;
 
     const mdScrollTop = mdContainer.value.scrollTop;
-    const mdScrollHeight = mdContainer.value.scrollHeight - mdContainer.value.clientHeight;
-    const scrollRatio = mdScrollTop / mdScrollHeight;
+    const mdViewportHeight = mdContainer.value.clientHeight;
+    const mdCenterY = mdScrollTop + mdViewportHeight / 2;
 
-    const pdfScrollHeight = pdfContainer.value.scrollHeight - pdfContainer.value.clientHeight;
-    isScrollingMd = true;
-    pdfContainer.value.scrollTop = scrollRatio * pdfScrollHeight;
+    // 找到 Markdown 中心位置对应的段落（最接近视口中心的段落）
+    let targetUniqueId: number | null = null;
+    let minDistance = Infinity;
 
-    if (scrollTimeout) clearTimeout(scrollTimeout);
-    scrollTimeout = window.setTimeout(() => {
-      isScrollingMd = false;
-    }, 100);
+    for (const [uniqueId, element] of mdParagraphRefs.value.entries()) {
+      if (!element || uniqueId === -1) continue;
+
+      const elementRect = element.getBoundingClientRect();
+      const containerRect = mdContainer.value!.getBoundingClientRect();
+      // 计算元素相对于容器的滚动位置
+      const elementTopRelative = elementRect.top - containerRect.top + mdScrollTop;
+      const elementHeight = elementRect.height;
+      const elementCenterY = elementTopRelative + elementHeight / 2;
+
+      // 计算段落中心到视口中心的距离
+      const distance = Math.abs(elementCenterY - mdCenterY);
+      if (distance < minDistance) {
+        minDistance = distance;
+        targetUniqueId = uniqueId;
+      }
+    }
+
+    // 如果找到对应的段落，滚动到对应的 PDF 块
+    if (targetUniqueId !== null) {
+      const block = paraBlocks.value.find(b => b.uniqueId === targetUniqueId);
+      if (block && pdfContainer.value) {
+        const style = getBlockStyle(block);
+        const blockTop = parseFloat(style.top);
+        const blockHeight = parseFloat(style.height);
+        const pdfViewportHeight = pdfContainer.value.clientHeight;
+        const targetScrollTop = blockTop + blockHeight / 2 - pdfViewportHeight / 2;
+
+        isScrollingMd = true;
+        pdfContainer.value.scrollTo({
+          top: Math.max(0, targetScrollTop),
+          behavior: 'auto',
+        });
+
+        if (scrollTimeout) clearTimeout(scrollTimeout);
+        scrollTimeout = window.setTimeout(() => {
+          isScrollingMd = false;
+        }, 100);
+      }
+    }
   };
 
   // 页码跳转
