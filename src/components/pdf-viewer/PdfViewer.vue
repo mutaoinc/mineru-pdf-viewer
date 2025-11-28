@@ -122,7 +122,10 @@
           class="flex-1 overflow-auto relative bg-gray-100"
           @scroll="handlePdfScroll"
         >
-          <div class="relative inline-block">
+          <div
+            class="relative inline-block origin-top-left"
+            :style="{ transform: `scale(${displayScale})` }"
+          >
             <canvas
               ref="pdfCanvas"
               class="block"
@@ -230,6 +233,7 @@
     currentPage,
     totalPages,
     scale,
+    displayScale,
     showBlockBorders,
     loadData,
     setMdParagraphRef,

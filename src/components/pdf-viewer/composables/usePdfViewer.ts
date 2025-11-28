@@ -1,6 +1,6 @@
 // PDF 查看器组合式函数
 
-import { ref, nextTick, type Ref } from 'vue';
+import { ref, computed, nextTick, type Ref } from 'vue';
 import * as pdfjsLib from 'pdfjs-dist';
 import { marked } from 'marked';
 import katex from 'katex';
@@ -30,7 +30,8 @@ export function usePdfViewer(
   const paraBlocks = ref<ExtendedBlock[]>([]);
   const mdParagraphs = ref<Array<{ content: string; uniqueId: number; isPageBreak?: boolean; pageNum?: number; type?: string }>>([]);
   const pageHeight = ref(0);
-  const scale = ref(props.scale);
+  const renderScale = ref(props.scale); // 用于实际渲染 PDF 的 scale（固定）
+  const displayScale = ref(1.0); // 用于 CSS transform 的 scale（可变，用于缩放显示）
   const pdfPages = ref<Array<{ pageIdx: number; pageSize: [number, number]; paraBlocks: ParaBlock[] }>>([]);
   const renderedPageHeights = ref<number[]>([]); // 存储实际渲染的每页高度
   
@@ -238,7 +239,7 @@ export function usePdfViewer(
       let totalHeight = 0;
       for (let pageNum = 1; pageNum <= numPages; pageNum++) {
         const page = await pdf.getPage(pageNum);
-        const viewport = page.getViewport({ scale: scale.value });
+        const viewport = page.getViewport({ scale: renderScale.value });
         viewports.push(viewport);
         renderedPageHeights.value.push(viewport.height); // 保存实际渲染高度
         totalHeight += viewport.height;
@@ -311,7 +312,7 @@ export function usePdfViewer(
     }
     
     // 计算坐标，加上之前页面的累积高度
-    const [x0, y0, x1, y1] = pdfToCanvasCoords(block.bbox, pageHeight.value, scale.value);
+    const [x0, y0, x1, y1] = pdfToCanvasCoords(block.bbox, pageHeight.value, renderScale.value);
 
     return {
       left: `${x0}px`,
@@ -409,7 +410,7 @@ export function usePdfViewer(
         cumulativeHeight += renderedPageHeights.value[i] || 0;
       }
       
-      const [, y0] = pdfToCanvasCoords(block.bbox, pageHeight.value, scale.value);
+      const [, y0] = pdfToCanvasCoords(block.bbox, pageHeight.value, renderScale.value);
       isScrollingMd = true;
       pdfContainer.value.scrollTo({ top: y0 + cumulativeHeight - 100, behavior: 'smooth' });
 
@@ -508,26 +509,17 @@ export function usePdfViewer(
     }
   };
 
-  // 缩放控制
-  const zoomIn = async () => {
-    scale.value = Math.min(scale.value + 0.1, 3.0);
-    if (currentPdfUrl.value) {
-      renderedPageHeights.value = []; // 清空高度数组
-      await renderPdf(currentPdfUrl.value);
-      // 重新渲染后，需要更新所有块的位置
-      await nextTick();
-    }
+  // 缩放控制 - 使用 CSS transform，不需要重新渲染
+  const zoomIn = () => {
+    displayScale.value = Math.min(displayScale.value + 0.1, 3.0);
   };
 
-  const zoomOut = async () => {
-    scale.value = Math.max(scale.value - 0.1, 0.5);
-    if (currentPdfUrl.value) {
-      renderedPageHeights.value = []; // 清空高度数组
-      await renderPdf(currentPdfUrl.value);
-      // 重新渲染后，需要更新所有块的位置
-      await nextTick();
-    }
+  const zoomOut = () => {
+    displayScale.value = Math.max(displayScale.value - 0.1, 0.5);
   };
+
+  // 计算实际显示的 scale（用于显示百分比）
+  const scale = computed(() => renderScale.value * displayScale.value);
 
   // 根据滚动位置更新当前页码
   const updateCurrentPageFromScroll = () => {
@@ -571,6 +563,7 @@ export function usePdfViewer(
     currentPage,
     totalPages,
     scale,
+    displayScale,
     showBlockBorders,
     // 方法
     loadData,
