@@ -78,14 +78,23 @@
           <div
             v-else
             :ref="el => setMdParagraphRef(el, para.uniqueId)"
-            class="p-2 cursor-pointer transition-all duration-200 border"
-            :class="
+            class="cursor-pointer transition-all duration-200 border"
+            :class="[
               highlightedMdIndex === para.uniqueId ||
               hoveredMdIndex === para.uniqueId ||
               hoveredPdfIndex === para.uniqueId
                 ? 'border-blue-400 bg-blue-500 bg-opacity-10'
-                : 'border-transparent'
-            "
+                : 'border-transparent',
+              para.type === 'title'
+                ? 'text-2xl font-bold p-4'
+                : para.type === 'header'
+                ? 'text-xs text-gray-500 p-2'
+                : para.type === 'footer'
+                ? 'text-xs text-gray-500 p-2'
+                : para.type === 'list'
+                ? 'p-2 pl-4'
+                : 'p-2',
+            ]"
             @click="handleMdParagraphClick(para.uniqueId)"
             @mouseenter="() => (hoveredMdIndex = para.uniqueId)"
             @mouseleave="() => (hoveredMdIndex = null)"

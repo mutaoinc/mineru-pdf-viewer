@@ -27,7 +27,7 @@ export function usePdfViewer(
 
   // 数据
   const paraBlocks = ref<ExtendedBlock[]>([]);
-  const mdParagraphs = ref<Array<{ content: string; uniqueId: number; isPageBreak?: boolean; pageNum?: number }>>([]);
+  const mdParagraphs = ref<Array<{ content: string; uniqueId: number; isPageBreak?: boolean; pageNum?: number; type?: string }>>([]);
   const pageHeight = ref(0);
   const scale = ref(props.scale);
   const pdfPages = ref<Array<{ pageIdx: number; pageSize: [number, number]; paraBlocks: ParaBlock[] }>>([]);
@@ -64,10 +64,10 @@ export function usePdfViewer(
 
   // 在 Markdown 段落中插入页码分隔符
   const insertPageBreaks = (
-    paragraphs: Array<{ content: string; uniqueId: number }>,
+    paragraphs: Array<{ content: string; uniqueId: number; type?: string }>,
     allBlocks: ExtendedBlock[]
-  ): Array<{ content: string; uniqueId: number; isPageBreak?: boolean; pageNum?: number }> => {
-    const result: Array<{ content: string; uniqueId: number; isPageBreak?: boolean; pageNum?: number }> = [];
+  ): Array<{ content: string; uniqueId: number; isPageBreak?: boolean; pageNum?: number; type?: string }> => {
+    const result: Array<{ content: string; uniqueId: number; isPageBreak?: boolean; pageNum?: number; type?: string }> = [];
     
     // 根据块的 pageIdx 计算每页的最后一个 uniqueId
     const pageEndUniqueIds: Map<number, number> = new Map();
@@ -172,10 +172,14 @@ export function usePdfViewer(
       // 解析 Markdown，使用唯一 ID
       const baseParagraphs = parseMarkdownParagraphs(mdText);
       
-      // 将 Markdown 段落映射到对应的唯一 ID
+      // 将 Markdown 段落映射到对应的唯一 ID 和 type
       const mappedParagraphs = baseParagraphs.map((para, idx) => {
         if (idx < paraBlocks.value.length) {
-          return { ...para, uniqueId: paraBlocks.value[idx].uniqueId };
+          return { 
+            ...para, 
+            uniqueId: paraBlocks.value[idx].uniqueId,
+            type: paraBlocks.value[idx].type 
+          };
         }
         return { ...para, uniqueId: -1 };
       });
