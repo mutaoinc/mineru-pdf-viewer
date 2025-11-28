@@ -62,6 +62,21 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
   let isScrollingMd = false;
   let scrollTimeout: number | null = null;
 
+  // 从块中提取文本内容
+  const extractTextFromBlock = (block: ParaBlock): string => {
+    if (!block.lines || block.lines.length === 0) {
+      return '';
+    }
+    return block.lines
+      .map(line => {
+        if (!line.spans || line.spans.length === 0) {
+          return '';
+        }
+        return line.spans.map(span => span.content || '').join('');
+      })
+      .join('\n');
+  };
+
   // 展开嵌套的块（如 list、image 等类型中的 blocks），并添加唯一 ID
   let globalUniqueId = 0;
   const flattenBlocks = (blocks: ParaBlock[], pageIdx: number): ExtendedBlock[] => {
@@ -196,9 +211,37 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
       }));
 
       // 合并所有页面的 paraBlocks 并展开嵌套块（按页面顺序）
-      paraBlocks.value = layoutData.pdf_info.flatMap(page =>
+      const mainBlocks = layoutData.pdf_info.flatMap(page =>
         flattenBlocks(page.para_blocks, page.page_idx)
       );
+
+      // 从 discarded_blocks 中提取 header 和 footer 类型的块
+      const headerFooterBlocks: ExtendedBlock[] = [];
+      layoutData.pdf_info.forEach(page => {
+        if (page.discarded_blocks && Array.isArray(page.discarded_blocks)) {
+          page.discarded_blocks.forEach((block: any) => {
+            if (block.type === 'header' || block.type === 'footer') {
+              headerFooterBlocks.push({
+                ...block,
+                uniqueId: globalUniqueId++,
+                pageIdx: page.page_idx,
+              });
+            }
+          });
+        }
+      });
+
+      // 合并主要块和页眉页脚块，并按页面和位置排序
+      // 排序规则：先按页面索引，再按 y 坐标（从上到下）
+      const allBlocks = [...mainBlocks, ...headerFooterBlocks].sort((a, b) => {
+        if (a.pageIdx !== b.pageIdx) {
+          return a.pageIdx - b.pageIdx;
+        }
+        // 按 bbox 的 y0 坐标排序（从上到下）
+        return a.bbox[1] - b.bbox[1];
+      });
+
+      paraBlocks.value = allBlocks;
 
       // 使用第一页的高度作为参考（假设所有页面高度相同）
       pageHeight.value = layoutData.pdf_info[0].page_size[1];
@@ -206,17 +249,58 @@ export function usePdfViewer(props: PdfViewerProps, emit: any) {
       // 解析 Markdown，使用唯一 ID
       const baseParagraphs = parseMarkdownParagraphs(mdText);
 
-      // 将 Markdown 段落映射到对应的唯一 ID 和 type
-      const mappedParagraphs = baseParagraphs.map((para, idx) => {
-        if (idx < paraBlocks.value.length) {
-          return {
-            ...para,
-            uniqueId: paraBlocks.value[idx].uniqueId,
-            type: paraBlocks.value[idx].type,
-          };
-        }
-        return { ...para, uniqueId: -1 };
+      // 创建页眉页脚 uniqueId 的 Set，用于快速判断
+      const headerFooterUniqueIds = new Set(headerFooterBlocks.map(b => b.uniqueId));
+
+      // 创建页眉页脚对应的 Markdown 段落映射
+      const headerFooterParagraphsMap = new Map<number, {
+        content: string;
+        uniqueId: number;
+        type?: string;
+      }>();
+      headerFooterBlocks.forEach(block => {
+        headerFooterParagraphsMap.set(block.uniqueId, {
+          content: extractTextFromBlock(block),
+          uniqueId: block.uniqueId,
+          type: block.type,
+        });
       });
+
+      // 将 Markdown 段落映射到对应的唯一 ID 和 type
+      // 需要将页眉页脚段落插入到正确的位置
+      const mappedParagraphs: Array<{
+        content: string;
+        uniqueId: number;
+        type?: string;
+      }> = [];
+
+      // 将主要块和页眉页脚块混合，按排序后的顺序
+      let mainParaIdx = 0;
+      for (const block of allBlocks) {
+        if (headerFooterUniqueIds.has(block.uniqueId)) {
+          // 这是页眉页脚块，使用提取的文本
+          const hfPara = headerFooterParagraphsMap.get(block.uniqueId);
+          if (hfPara) {
+            mappedParagraphs.push(hfPara);
+          }
+        } else {
+          // 这是主要块，使用 Markdown 段落
+          if (mainParaIdx < baseParagraphs.length) {
+            mappedParagraphs.push({
+              ...baseParagraphs[mainParaIdx],
+              uniqueId: block.uniqueId,
+              type: block.type,
+            });
+            mainParaIdx++;
+          }
+        }
+      }
+
+      // 处理剩余的 Markdown 段落（如果有）
+      while (mainParaIdx < baseParagraphs.length) {
+        mappedParagraphs.push({ ...baseParagraphs[mainParaIdx], uniqueId: -1 });
+        mainParaIdx++;
+      }
 
       // 插入页码分隔符
       mdParagraphs.value = insertPageBreaks(mappedParagraphs, paraBlocks.value);

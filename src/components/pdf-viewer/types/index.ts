@@ -17,7 +17,7 @@ export interface ApiResponse {
 
 export interface ParaBlock {
   bbox: [number, number, number, number]; // [x0, y0, x1, y1]
-  type: 'title' | 'text';
+  type: 'title' | 'text' | 'header' | 'footer' | 'list' | 'image' | 'page_number';
   angle: number;
   lines: Array<{
     bbox: [number, number, number, number];
@@ -28,6 +28,7 @@ export interface ParaBlock {
     }>;
   }>;
   index: number;
+  blocks?: ParaBlock[]; // 用于嵌套块（如 list、image）
 }
 
 export interface PageInfo {
