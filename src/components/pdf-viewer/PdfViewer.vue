@@ -175,6 +175,20 @@
   }
 
   /* Markdown 渲染样式 */
+
+  /* KaTeX 公式样式 */
+  @import 'katex/dist/katex.min.css';
+
+  :deep(.katex-block) {
+    margin: 1rem 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  :deep(.katex) {
+    font-size: 1.1em;
+  }
+
   :deep(table) {
     width: 100%;
     border-collapse: collapse;
@@ -198,10 +212,6 @@
     padding: 0.5rem;
     border: 1px solid #e5e7eb;
     color: #1f2937;
-  }
-
-  :deep(table tbody tr:hover) {
-    background-color: #f3f4f6;
   }
 
   :deep(img) {

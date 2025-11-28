@@ -3,6 +3,7 @@
 import { ref, nextTick, type Ref } from 'vue';
 import * as pdfjsLib from 'pdfjs-dist';
 import { marked } from 'marked';
+import katex from 'katex';
 import type { ApiResponse, LayoutData, ParaBlock, PdfViewerProps, PdfViewerEmits } from '../types';
 import { parseMarkdownParagraphs } from '../utils/markdownParser';
 import { pdfToCanvasCoords } from '../utils/pdfCoordinates';
@@ -308,9 +309,55 @@ export function usePdfViewer(
     };
   };
 
-  // 渲染 Markdown
+  // 配置 marked 渲染器以支持 KaTeX
+  const renderer = new marked.Renderer();
+  
+  // 自定义代码块渲染，支持 math 语言标记
+  const originalCode = renderer.code.bind(renderer);
+  renderer.code = function(token: any) {
+    const code = token.text;
+    const language = token.lang;
+    
+    if (language === 'math') {
+      try {
+        return `<div class="katex-block">${katex.renderToString(code, { displayMode: true, throwOnError: false })}</div>`;
+      } catch (e) {
+        return `<pre><code>${code}</code></pre>`;
+      }
+    }
+    return originalCode.call(this, token);
+  };
+
+  // 配置 marked 选项
+  marked.use({
+    renderer,
+    breaks: true,
+    gfm: true,
+  });
+
+  // 渲染 Markdown，支持行内和块级公式
   const renderMarkdown = (content: string): string => {
-    return marked.parse(content) as string;
+    let processed = content;
+    
+    // 处理块级公式 $$...$$
+    processed = processed.replace(/\$\$([^\$]+)\$\$/g, (match, formula) => {
+      try {
+        return katex.renderToString(formula.trim(), { displayMode: true, throwOnError: false });
+      } catch (e) {
+        return match;
+      }
+    });
+    
+    // 处理行内公式 $...$
+    processed = processed.replace(/\$([^\$\n]+)\$/g, (match, formula) => {
+      try {
+        return katex.renderToString(formula.trim(), { displayMode: false, throwOnError: false });
+      } catch (e) {
+        return match;
+      }
+    });
+    
+    return marked.parse(processed) as string;
   };
 
   // PDF 块点击事件

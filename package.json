@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^6.7.2",
+    "katex": "^0.16.25",
     "marked": "^17.0.1",
     "pdfjs-dist": "^5.4.394",
     "vue": "^3.5.17",

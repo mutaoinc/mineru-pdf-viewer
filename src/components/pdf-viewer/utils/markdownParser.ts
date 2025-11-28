@@ -29,7 +29,7 @@ export function parseMarkdownParagraphs(
     } else {
       // 检测是否是列表项（以两个空格结尾的行，表示 Markdown 的硬换行）
       const isListItem = line.endsWith('  ') && nextLine !== '';
-      
+
       if (isListItem) {
         // 列表项：每行作为独立段落
         if (currentParagraph) {
@@ -60,4 +60,3 @@ export function parseMarkdownParagraphs(
 
   return paragraphs;
 }
-
